@@ -186,7 +186,8 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
 <aside>
   <div class="card">
     <h2>Deudas</h2>
-    <p>Si no cumples a tiempo pierdes 100 XP y la racha. Si entregas dentro del plazo de gracia (1 hora en las personales, el que ponga el líder en las del equipo) recuperas todo.</p>
+    <p>Si no cumples a tiempo pierdes 100 XP y la racha. Si entregas dentro del plazo de gracia (1 hora en las personales, el que ponga el líder en las del equipo) recuperas todo. Si entregas después, usas un salvavidas: se borra la deuda, salvas la racha y ganas la mitad del XP (3 por semana).</p>
+    <p id="savers" style="color:var(--ink);font-weight:600"></p>
     <div id="debts"></div>
   </div>
   <div class="card">
@@ -360,15 +361,21 @@ const PEN=100;
 const endTs=t=>{const d=pd(t.date),[h,m]=String(t.end).split(':').map(Number);d.setHours(h,m,0,0);return d.getTime()};
 const graceM=t=>t.assignee?(Number.isFinite(t.grace)?t.grace:60):60;
 const deadline=t=>endTs(t)+graceM(t)*60000;
-function tstate(t,now=Date.now()){if(t.status==='done'||t.status==='paid')return t.status==='done'&&(t.proofAt||0)<=deadline(t)?'ok':'lostdone';
+const SAVERS=3;
+const weekKey=ms=>{const d=new Date(ms);d.setDate(d.getDate()-(d.getDay()+6)%7);return dk(d)};
+const poolFor=t=>!t.assignee||(user&&t.assignee===user.uid)?all():teamTasks.filter(x=>x.assignee===t.assignee);
+const isLateDone=t=>t.status==='done'&&(t.proofAt||0)>deadline(t);
+function savedLate(t){const w=weekKey(t.proofAt||0);const late=poolFor(t).filter(x=>isLateDone(x)&&weekKey(x.proofAt||0)===w).sort((a,b)=>(a.proofAt||0)-(b.proofAt||0));const i=late.findIndex(x=>x.id===t.id);return i>=0&&i<SAVERS}
+function saversLeft(){const w=weekKey(Date.now());return Math.max(0,SAVERS-all().filter(x=>isLateDone(x)&&weekKey(x.proofAt||0)===w).length)}
+function tstate(t,now=Date.now()){if(t.status==='paid')return'lostdone';if(t.status==='done')return(t.proofAt||0)<=deadline(t)?'ok':savedLate(t)?'saved':'lostdone';
   if(now>deadline(t))return'debtlost';if(now>endTs(t)||t.status==='failed')return'debt';return'open'}
-const xpOf=t=>{const s=tstate(t);return s==='ok'?t.xp:s==='open'?0:-PEN};
+const xpOf=t=>{const s=tstate(t);return s==='ok'?t.xp:s==='saved'?Math.round(t.xp/2):s==='open'?0:-PEN};
 const hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())+(dk(d)!==dk(new Date())?' del '+d.getDate()+'/'+(d.getMonth()+1):'')};
 const graceTxt=m=>m>=1440&&m%1440===0?(m/1440)+(m===1440?' día':' días'):m>=60?(m/60)+(m===60?' hora':' horas'):m+' min';
 function totals(){let xp=0;for(const t of all())xp+=xpOf(t);
   xp=Math.max(0,xp);let st=0;const d=new Date();
   for(let i=0;i<400;i++){const k=dk(d),ts=all().filter(t=>t.date===k);d.setDate(d.getDate()-1);if(!ts.length)continue;
-    const ss=ts.map(t=>tstate(t));if(ss.some(x=>x!=='ok'&&x!=='open'))break;if(ss.every(x=>x==='ok'))st++;else if(i>0)break}
+    const ss=ts.map(t=>{const x=tstate(t);return x==='saved'?'ok':x});if(ss.some(x=>x!=='ok'&&x!=='open'))break;if(ss.every(x=>x==='ok'))st++;else if(i>0)break}
   return{xp,st,lv:Math.floor(xp/PER)+1,debts:all().filter(t=>{const x=tstate(t);return x==='debt'||x==='debtlost'})}}
 
 function floatXp(txt,neg){const f=$('#float');f.textContent=txt;f.style.color=neg?'var(--red)':'#fff';f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
@@ -394,19 +401,21 @@ function render(){
       acts=`<button class="btn-red" data-a="done" data-id="${t.id}">Completar</button><button class="btn-ghost" data-a="fail" data-id="${t.id}">No la hice</button>`}
     if(S==='debt'){chips+=`<span class="chip r">Deuda −${PEN} XP</span><span>Recupera todo si entregas antes de las ${esc(hm(deadline(t)))}</span>`;
       acts=`<button class="btn-red" data-a="done" data-id="${t.id}">Entregar ahora y recuperar</button>`}
-    if(S==='debtlost'){chips+=`<span class="chip r">Deuda −${PEN} XP · plazo vencido</span>`;acts=`<button class="btn-ghost" data-a="done" data-id="${t.id}">Entregar igual</button>`}
+    if(S==='debtlost'){const sv=saversLeft();chips+=`<span class="chip r">Deuda −${PEN} XP · plazo vencido</span><span>${sv?`Te quedan ${sv} salvavidas esta semana`:'Sin salvavidas esta semana'}</span>`;acts=`<button class="${sv?'btn-red':'btn-ghost'}" data-a="done" data-id="${t.id}">${sv?`Entregar y salvar racha +${Math.round(t.xp/2)} XP`:'Entregar igual'}</button>`}
     if((S==='debt'||S==='debtlost')&&!t.team)acts+=t.reto?'':`<button class="btn-ghost" data-a="spin" data-id="${t.id}">Girar ruleta</button>`;
     if(t.reto)chips+=`<span>Reto: ${esc(t.reto)}</span>`;
     if(S==='ok')chips+='<span class="chip">Completada</span>';
+    if(S==='saved')chips+=`<span class="chip o">Entregada tarde · racha salvada · +${Math.round(t.xp/2)} XP</span>`;
     if(S==='lostdone')chips+=`<span class="chip o">Entregada fuera de plazo · −${PEN} XP</span>`;
-    if(S==='ok'||S==='lostdone')acts=`<button class="btn-ghost" data-a="edit" data-id="${t.id}">${t.hasPhoto||photoSrc(t)?'Editar prueba':'Añadir foto y archivo'}</button>`;
+    if(S==='ok'||S==='saved'||S==='lostdone')acts=`<button class="btn-ghost" data-a="edit" data-id="${t.id}">${t.hasPhoto||photoSrc(t)?'Editar prueba':'Añadir foto y archivo'}</button>`;
     const src=photoSrc(t);
     return`<article class="task ${t.status}${live&&t.status==='pending'?' live':''}">${src?`<button class="cover" data-a="view" data-id="${t.id}" aria-label="Ver foto de la misión"><img src="${src}" alt="" loading="lazy"></button>`:''}<div class="t">${esc(t.start)}<small>${esc(t.end)}</small></div>
       <div><h3>${esc(t.title)}</h3><div class="meta">${chips}</div>${t.path?`<div class="path"><code>${esc(t.path)}</code><button data-a="copy" data-id="${t.id}">Copiar</button></div>`:''}${acts?`<div class="acts">${acts}</div>`:''}</div>
       ${!t.team||isLeader()?`<button class="x" data-a="del" data-id="${t.id}" aria-label="Borrar misión">×</button>`:''}</article>`}).join('')+dues.map(t=>`<article class="task due"><div class="t">Entrega</div><div><h3>${esc(t.title)}</h3><div class="meta"><span class="chip r">Hoy se entrega</span><span>Misión del ${esc(fmtD(t.date))} · ${t.status==='done'||t.status==='paid'?'lista':'pendiente'}</span></div></div></article>`).join('')
     :dues.length?dues.map(t=>`<article class="task due"><div class="t">Entrega</div><div><h3>${esc(t.title)}</h3><div class="meta"><span class="chip r">Hoy se entrega</span><span>Misión del ${esc(fmtD(t.date))} · ${t.status==='done'||t.status==='paid'?'lista':'pendiente'}</span></div></div></article>`).join('')
     :`<div class="empty"><p>No hay misiones este día. Escríbele al chat de arriba qué tienes que hacer.</p>${sel===today&&!all().length?'<button class="btn-ghost" id="demo">Cargar un día de ejemplo</button><div class="sample">Las misiones de ejemplo se pueden borrar con la ×.</div>':''}</div>`;
-  $('#debts').innerHTML=debts.length?debts.sort((a,b)=>deadline(a)-deadline(b)).map(t=>{const S=tstate(t);return`<div class="debt"><div>${esc(t.title)}<small>${esc(fmtD(t.date))}${t.team?' · Equipo':''} · ${S==='debt'?'recupera hasta las '+esc(hm(deadline(t))):'plazo vencido'}${t.reto?' · Reto: '+esc(t.reto):''}</small></div><button class="${S==='debt'?'btn-red':'btn-ghost'}" data-a="done" data-id="${t.id}">${S==='debt'?'Entregar':'Entregar igual'}</button></div>`}).join(''):'<p style="margin:0">Sin deudas. Así se juega.</p>';
+  $('#debts').innerHTML=debts.length?debts.sort((a,b)=>deadline(a)-deadline(b)).map(t=>{const S=tstate(t);return`<div class="debt"><div>${esc(t.title)}<small>${esc(fmtD(t.date))}${t.team?' · Equipo':''} · ${S==='debt'?'recupera hasta las '+esc(hm(deadline(t))):'plazo vencido'}${t.reto?' · Reto: '+esc(t.reto):''}</small></div><button class="${S==='debt'||saversLeft()?'btn-red':'btn-ghost'}" data-a="done" data-id="${t.id}">${S==='debt'?'Entregar':saversLeft()?'Salvar':'Entregar igual'}</button></div>`}).join(''):'<p style="margin:0">Sin deudas. Así se juega.</p>';
+  $('#savers').textContent=`Salvavidas de racha esta semana: ${saversLeft()} de ${SAVERS}`;
   renderRetos();
 }
 function renderRetos(){$('#retos').innerHTML=retos.map((r,i)=>`<span class="chip">${esc(r)}<button data-r="${i}" aria-label="Quitar reto">×</button></span>`).join('')}
@@ -576,7 +585,7 @@ function openProof(t,mode){proof={t,mode,blob:null,file:null};const src=photoSrc
   $('#psub').textContent=`${t.title}. Toma una foto de lo que hiciste (la pantalla, el cuarto ordenado, el gym…) con tu mano haciendo el pulgar arriba.`;
   $('#pimg').hidden=!src;if(src)$('#pimg').src=src;$('#ph').hidden=!!src;$('#ph').textContent='Toca para tomar o elegir la foto';
   $('#ppath').value=t.path||'';$('#pfile').value='';$('#pok').disabled=!src;
-  const PS=tstate(t);$('#pok').textContent=mode==='done'?(PS==='debt'?`Entregar y recuperar +${t.xp+PEN} XP`:PS==='debtlost'?'Entregar (la deuda se mantiene)':`Confirmar +${t.xp} XP`):mode==='pay'?`Pagar +${Math.round(t.xp*1.5)} XP`:mode==='late'?`Confirmar +${Math.round(t.xp/2)} XP`:'Guardar';
+  const PS=tstate(t);$('#pok').textContent=mode==='done'?(PS==='debt'?`Entregar y recuperar +${t.xp+PEN} XP`:PS==='debtlost'?(saversLeft()?`Usar salvavidas +${Math.round(t.xp/2)} XP`:'Entregar (la deuda se mantiene)'):`Confirmar +${t.xp} XP`):mode==='pay'?`Pagar +${Math.round(t.xp*1.5)} XP`:mode==='late'?`Confirmar +${Math.round(t.xp/2)} XP`:'Guardar';
   $('#proof').classList.add('on');$('#pfile').focus()}
 $('#pfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f||!proof)return;$('#ph').hidden=false;$('#pimg').hidden=true;$('#ph').textContent='Preparando foto…';
   try{const{blob}=await shrink(f,1600);proof.blob=blob;proof.file=f;$('#pimg').src=URL.createObjectURL(blob);$('#pimg').hidden=false;$('#ph').hidden=true;$('#pok').disabled=false}
@@ -589,7 +598,7 @@ $('#pok').onclick=async()=>{if(!proof)return;const{t,mode}=proof,b=$('#pok');b.d
       if(fdb&&user)setDoc(photoDoc(t),{data}).catch(()=>toast('La foto no se pudo subir'));else u.photoData=data}
     catch(e2){b.disabled=false;b.textContent='Intentar de nuevo';return toast('No se pudo guardar la foto')}}
   if(mode==='done'){const before=tstate(t);u.status='done';u.ack=true;const after=tstate(u);
-    if(after==='ok')floatXp(before==='debt'?'Recuperado +'+(t.xp+PEN)+' XP':'+'+t.xp+' XP');else toast('Entregada fuera de plazo: la deuda se mantiene')}
+    if(after==='ok')floatXp(before==='debt'?'Recuperado +'+(t.xp+PEN)+' XP':'+'+t.xp+' XP');else if(after==='saved'){floatXp('Racha salvada +'+Math.round(t.xp/2)+' XP');toast('Usaste un salvavidas. Te quedan '+saversLeft()+' esta semana')}else toast('Sin salvavidas esta semana: la deuda se mantiene')}
   if(mode==='pay'){u.status='paid';floatXp('+'+Math.round(t.xp*1.5)+' XP')}
   if(mode==='late'){u.status='done';u.late=true;floatXp('+'+Math.round(t.xp/2)+' XP')}
   $('#proof').classList.remove('on');proof=null;put(u)};
@@ -650,7 +659,7 @@ async function joinTeam(code){const s=await getDoc(doc(fdb,'invites/'+code));con
   await updateDoc(doc(fdb,'teams/'+v.teamId),{['members.'+user.uid]:{name:profile?.name||user.email,email:user.email,role:'member'}});
   await setDoc(doc(fdb,'profiles/'+user.uid),{teamId:v.teamId},{merge:true})}
 function stats(uid2){const ts=teamTasks.filter(t=>t.assignee===uid2),late=ts.filter(t=>{const x=tstate(t);return x==='debt'||x==='debtlost'});
-  return{xp:ts.reduce((a,t)=>a+xpOf(t),0),done:ts.filter(t=>tstate(t)==='ok').length,pend:ts.filter(t=>tstate(t)==='open').length,late}}
+  return{xp:ts.reduce((a,t)=>a+xpOf(t),0),done:ts.filter(t=>{const x=tstate(t);return x==='ok'||x==='saved'}).length,pend:ts.filter(t=>tstate(t)==='open').length,late}}
 let tsel=dk(new Date());
 function renderTeam(){
   const card=$('#teamcard');$('#tabs').hidden=!team;if(!team&&view==='team')setView('me');
@@ -677,7 +686,7 @@ function renderTeam(){
   const tv=$('#teamview'),d=pd(tsel),today=dk(new Date()),rank=mem.map(([id,m])=>({id,m,...stats(id)})).sort((a,b)=>b.xp-a.xp);
   const day=teamTasks.filter(t=>t.date===tsel).sort((a,b)=>mins(a.start)-mins(b.start)),groups={};day.forEach(t=>(groups[t.assignee]=groups[t.assignee]||[]).push(t));
   const lateAll=rank.flatMap(r=>r.late.map(t=>({...t,who:r.m.name})));
-  const row=t=>{const src=okData(photos[t.id])?photos[t.id]:'';const S=tstate(t),st=S==='ok'?'<span class="chip">Hecha</span>':S==='lostdone'?'<span class="chip o">Fuera de plazo</span>':S==='debt'?`<span class="chip r">Deuda · recupera hasta ${esc(hm(deadline(t)))}</span>`:S==='debtlost'?'<span class="chip r">Deuda</span>':'<span class="chip o">Pendiente</span>';
+  const row=t=>{const src=okData(photos[t.id])?photos[t.id]:'';const S=tstate(t),st=S==='ok'?'<span class="chip">Hecha</span>':S==='saved'?'<span class="chip o">Tarde · salvavidas</span>':S==='lostdone'?'<span class="chip o">Fuera de plazo</span>':S==='debt'?`<span class="chip r">Deuda · recupera hasta ${esc(hm(deadline(t)))}</span>`:S==='debtlost'?'<span class="chip r">Deuda</span>':'<span class="chip o">Pendiente</span>';
     return`<div class="trow"><span class="tm">${esc(t.start)}</span><div class="ti">${esc(t.title)} ${st}<small>${t.due?'Entrega '+esc(fmtD(t.due))+' · ':''}${t.path?esc(t.path):''}</small></div><div style="display:flex;gap:6px;align-items:center">${src?`<button class="cover" style="width:64px;aspect-ratio:auto;margin:0" data-a="view" data-id="${t.id}" aria-label="Ver foto"><img src="${src}" alt=""></button>`:''}${L?`<div class="acts"><button class="btn-ghost" data-a="del" data-id="${t.id}">Borrar</button></div>`:''}</div></div>`};
   needPhotos(day.filter(t=>t.hasPhoto).map(t=>({...t,team:true})));
   tv.innerHTML=`<div class="tv-head"><h2>${esc(team.name)}</h2><span>${mem.length} ${mem.length===1?'persona':'personas'}${L?' · código '+esc(team.code):''}</span></div>
