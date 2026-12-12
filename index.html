@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Modo Misión</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<meta name="apple-mobile-web-app-title" content="Modo Misión">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0909">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade de cine, intenso pero ordenado. IDEA: la cartelera de un rodaje convertida en HUD de videojuego.
+   PICTURE: el horario del día con horas grandes colgadas, y la alarma a pantalla completa con anillos rojos.
+   COLOUR and TYPE: negro cine, rojo pantalla, blanco; Bebas Neue para titulares y cifras, Manrope para texto.
+   LAYOUT: HUD arriba, horario a la izquierda, panel de control a la derecha; en celular todo en una columna. */
+:root{color-scheme:dark;--bg:#0b0909;--pan:#151012;--pan2:#1d1517;--line:#2d2124;--ink:#f4eeec;--mut:#a3979a;--red:#e3192b;--red2:#7c0b16;--ok:#f4eeec}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;letter-spacing:.02em;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:800;background:var(--pan2)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.btn-red{background:var(--red);color:#fff}.btn-ghost{background:transparent;border:1px solid var(--line)}
+input{background:#0f0b0c;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;font-size:16px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hud{background:linear-gradient(180deg,#1a0b0e,var(--bg));border-bottom:1px solid var(--line);padding:max(18px,calc(env(safe-area-inset-top) + 8px)) max(4vw,16px,env(safe-area-inset-right)) 18px max(4vw,16px,env(safe-area-inset-left))}
+.hud-in{max-width:1240px;margin:auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center}
+.brand h1{font-size:clamp(34px,5vw,48px)}.brand h1 span{color:var(--red)}
+.brand p{margin:0;color:var(--mut);font-size:13px}
+.lvl{display:flex;gap:14px;align-items:center}
+.badge{width:64px;height:64px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff4655,var(--red) 45%,var(--red2));display:grid;place-items:center;box-shadow:0 0 0 3px #2a0d12,0 0 28px #e3192b55}
+.badge b{font:400 30px "Bebas Neue";line-height:1}
+.bar{height:14px;background:#24191b;border-radius:99px;overflow:hidden;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--red2),var(--red));border-radius:99px;transition:width .6s}
+.lvl small{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:6px;gap:8px}
+.stats{display:flex;gap:18px}
+.stat{text-align:center}.stat .big{font-size:36px}.stat span{display:block;font-size:13px;color:var(--mut)}
+.stat svg{width:18px;height:18px;vertical-align:-2px;fill:var(--red)}
+#float{position:fixed;left:50%;top:90px;transform:translateX(-50%);font:400 44px "Bebas Neue";pointer-events:none;opacity:0;z-index:40}
+#float.go{animation:fl 1.4s ease-out}
+@keyframes fl{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-60px)}}
+@media(max-width:760px){.hud-in{grid-template-columns:1fr}.stats{justify-content:space-between}}
+</style>
+<header class="hud"><div class="hud-in">
+  <div class="brand"><h1>Modo <span>Misión</span></h1><p id="sync">Guardado en este dispositivo</p></div>
+  <div class="lvl"><div class="badge"><b id="lv">1</b></div>
+    <div style="flex:1"><div class="bar"><i id="barfill" style="width:0"></i></div>
+    <small><span id="lvtxt">Nivel 1</span><span id="lvnext">0 / 300 XP</span></small></div></div>
+  <div class="stats">
+    <div class="stat"><div class="big" id="xp">0</div><span>XP total</span></div>
+    <div class="stat"><div class="big" id="streak">0</div><span><svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg> racha</span></div>
+    <div class="stat"><div class="big" id="debtn">0</div><span>deudas</span></div>
+  </div>
+</div></header>
+<div id="float"></div>
+
+<style>
+.wrap{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 60px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.days{display:flex;gap:8px;align-items:center;margin-bottom:18px}
+.days .strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;flex:1}
+.day{min-height:64px;padding:6px 2px;display:grid;place-items:center;gap:0;background:var(--pan);border:1px solid var(--line);font-weight:600}
+.day small{font-size:12px;color:var(--mut);font-weight:600}.day .big{font-size:24px}
+.day.sel{background:var(--red);border-color:var(--red)}.day.sel small{color:#ffd9dc}
+.day.today:not(.sel){border-color:var(--red)}
+.day i{width:6px;height:6px;border-radius:50%;background:var(--red)}.day.sel i{background:#fff}
+.nav{width:44px;padding:0;flex:none}
+.dayhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:6px 0 14px}
+.dayhead h2{font-size:clamp(32px,4vw,44px)}.dayhead span{color:var(--mut);font-size:14px}
+.list{display:grid;gap:12px}
+.task{display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative}
+.task .t{font:400 34px/0.95 "Bebas Neue";white-space:nowrap}.task .t small{display:block;font-size:20px;color:var(--mut)}
+.task h3{margin:0 0 4px;font-size:18px;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--mut);align-items:center}
+.chip{border-radius:99px;padding:2px 10px;font-weight:800;font-size:12px;background:#24191b;color:var(--ink);white-space:nowrap}
+.chip.r{background:var(--red);color:#fff}.chip.o{background:transparent;border:1px solid var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts button{min-height:40px;font-size:14px}
+.task.live{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 0 30px #e3192b33}
+.task.done{opacity:.62}.task.done h3{text-decoration:line-through}
+.task.failed{border-style:dashed;border-color:var(--red2)}
+.cover{grid-column:1/-1;display:block;padding:0;min-height:0;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:16/9;margin:-4px 0 2px}
+.cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}.cover:hover img{transform:scale(1.03)}
+.path{display:flex;gap:8px;align-items:center;margin-top:10px;background:#0f0b0c;border:1px solid var(--line);border-radius:8px;padding:6px 6px 6px 10px}
+.path code{flex:1;font-size:13px;color:var(--ink)}.path button{min-height:32px;font-size:12px;padding:0 10px;flex:none}
+.search{position:relative;margin-bottom:14px}
+#qres{display:grid;gap:6px;margin-top:6px}
+.qr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;text-align:left;background:var(--pan);border:1px solid var(--line);padding:8px 12px;font-weight:400}
+.qr b{grid-row:span 2;font:400 20px "Bebas Neue";color:var(--red);align-self:center;white-space:nowrap}.qr small{color:var(--mut);overflow-wrap:anywhere}
+.task.due{background:linear-gradient(90deg,#2a0a10,var(--pan));border-color:var(--red2)}.task.due .t{color:var(--red);font-size:28px}
+.x{position:absolute;top:8px;right:8px;min-height:32px;width:32px;padding:0;background:transparent;color:var(--mut);font-size:20px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--mut)}
+.empty p{margin:0 0 14px}
+.sample{font-size:12px;color:var(--mut);margin-top:10px}
+@media(max-width:480px){.task{grid-template-columns:1fr;gap:6px}.task .t small{display:inline;margin-left:6px}}
+</style>
+<style>
+.chat{background:var(--pan);border:1px solid var(--line);border-radius:16px;margin-bottom:22px;overflow:hidden}
+.chat-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 16px 0}
+.chat-h h2{font-size:28px}.chat-h span{font-size:12px;color:var(--mut)}
+.log{max-height:280px;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:9px 13px;border-radius:14px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--red);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--pan2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.bot b{color:#fff}.msg.wait{color:var(--mut);font-style:italic}
+.conf{display:grid;gap:2px;margin-top:6px;padding:8px 10px;border-left:3px solid var(--red);background:#0f0b0c;border-radius:6px;font-size:14px}
+.conf .big{font-size:22px}
+.msg .acts{margin-top:8px}.msg .acts button{min-height:36px;font-size:13px;padding:0 12px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px}
+.quick button{min-height:36px;font-size:13px;background:transparent;border:1px solid var(--line);border-radius:99px;font-weight:600}
+.cin{display:flex;gap:8px;padding:12px 16px 16px}.cin input{flex:1}
+</style>
+<main class="wrap">
+<section>
+  <div class="chat">
+    <div class="chat-h"><h2>Dile qué hay que hacer</h2><span>Escribe como hablas</span></div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="quick" id="quick"></div>
+    <form class="cin" id="cform"><input id="cinput" autocomplete="off" maxlength="200" placeholder="Ir al gym mañana a las 6 de la tarde" aria-label="Escribe una misión"><button class="btn-red" type="submit">Agendar</button></form>
+  </div>
+  <div class="search"><input id="q" type="search" autocomplete="off" placeholder="Buscar misión o archivo guardado…" aria-label="Buscar misión o archivo"><div id="qres"></div></div>
+  <div class="days"><button class="nav btn-ghost" id="prev" aria-label="Semana anterior">‹</button><div class="strip" id="strip"></div><button class="nav btn-ghost" id="next" aria-label="Semana siguiente">›</button></div>
+  <div class="dayhead"><h2 id="daytitle">Hoy</h2><span id="daysum"></span></div>
+  <div class="list" id="list"></div>
+</section>
+
+<style>
+aside{display:grid;gap:18px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:28px;margin-bottom:10px}
+.card p{margin:0 0 12px;color:var(--mut);font-size:14px}
+form{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.prev{font-size:14px;color:var(--mut)}.prev b{color:var(--ink)}
+.debt{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.debt:first-of-type{border-top:0}.debt div{font-size:14px}.debt small{color:var(--mut);display:block}
+.retos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.retos .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;font-size:13px}
+.retos .chip button{min-height:24px;width:24px;padding:0;border-radius:50%;background:#3a2a2d;font-size:14px}
+.inl{display:flex;gap:8px}.inl input{flex:1}
+textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:1px solid var(--line);border-radius:10px;font:12px monospace;padding:8px}
+.stack-btn{display:grid;gap:8px}
+</style>
+<aside>
+  <div class="card">
+    <h2>Deudas</h2>
+    <p>Lo que no completaste queda en rojo. Págalo después y ganas el 150 % de su XP.</p>
+    <div id="debts"></div>
+  </div>
+  <div class="card">
+    <h2>Ruleta de retos</h2>
+    <p>Si fallas una misión, giras y te toca uno de estos.</p>
+    <div class="retos" id="retos"></div>
+    <form class="inl" id="rform"><input id="rinput" maxlength="40" placeholder="Nuevo reto"><button type="submit">Añadir</button></form>
+  </div>
+  <div class="card">
+    <h2>Alarmas</h2>
+    <p>En el iPhone: exporta tus misiones y ábrelas con Calendario. Te avisa 5 minutos antes y a la hora exacta; luego abres Modo Misión para arrancar.</p>
+    <div class="stack-btn">
+      <button class="btn-red" id="ics">Enviar al calendario del iPhone</button>
+      <button class="btn-ghost" id="sound">Activar sonido y avisos</button>
+      <button class="btn-ghost" id="test">Probar alarma</button>
+    </div>
+    <div id="icsbox" hidden><p style="margin-top:12px">No se pudo descargar aquí. Copia este texto, pégalo en un archivo llamado mision.ics y ábrelo en el iPhone.</p><textarea id="icstxt" readonly></textarea><button id="copy">Copiar</button></div>
+  </div>
+  <div class="card">
+    <h2>Cuenta</h2>
+    <p id="acct">Sin sesión</p>
+    <button class="btn-ghost" id="logout">Cerrar sesión</button>
+  </div>
+</aside>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 45%,#3a0710,#0b0909 70%);display:none;place-items:center;text-align:center;padding:24px;overflow:hidden}
+.ov.on{display:grid}
+.rings{position:absolute;left:50%;top:45%;width:0;height:0}
+.rings i{position:absolute;left:-150px;top:-150px;width:300px;height:300px;border:3px solid var(--red);border-radius:50%;animation:ring 2.4s ease-out infinite;opacity:0}
+.rings i:nth-child(2){animation-delay:.8s}.rings i:nth-child(3){animation-delay:1.6s}
+@keyframes ring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.ov-in{position:relative;max-width:640px;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.ov .kick{font:400 clamp(22px,4vw,30px) "Bebas Neue";color:var(--red);letter-spacing:.08em}
+.ov h2{font-size:clamp(48px,11vw,104px);margin:6px 0;text-wrap:balance;overflow-wrap:anywhere}
+.ov .when{font:400 clamp(28px,5vw,40px) "Bebas Neue";color:var(--mut)}
+.ov .acts{justify-content:center;margin-top:26px}
+.ov .acts button{min-height:54px;font-size:17px;padding:0 26px}
+.modal{position:fixed;inset:0;z-index:45;background:#000c;display:none;place-items:center;padding:16px}
+.modal.on{display:grid}
+.mbox{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(440px,100%);text-align:center}
+.mbox h2{font-size:34px}.mbox p{color:var(--mut);margin:6px 0 12px}
+.wheelbox{position:relative;width:min(300px,78vw);aspect-ratio:1;margin:8px auto 14px}
+.wheelbox svg{width:100%;height:100%;display:block;transition:transform 4.2s cubic-bezier(.12,.8,.12,1)}
+.ptr{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border:14px solid transparent;border-top:24px solid #fff;filter:drop-shadow(0 2px 3px #000);z-index:2}
+#rres{font:400 34px "Bebas Neue";color:var(--red);min-height:40px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24191b;border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:60}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovt">
+  <div class="rings"><i></i><i></i><i></i></div>
+  <div class="ov-in"><div class="kick">Misión en curso</div><h2 id="ovt">—</h2><div class="when" id="ovw"></div>
+  <div class="acts"><button class="btn-red" id="go">¡Vamos!</button><button class="btn-ghost" id="snz">Posponer 5 min</button></div></div>
+</div>
+<div class="modal" id="wheel" role="dialog" aria-modal="true" aria-labelledby="wt">
+  <div class="mbox"><h2 id="wt">Misión fallida</h2><p id="wsub">Pierdes XP y se rompe la racha. Gira la ruleta.</p>
+  <div class="wheelbox"><div class="ptr"></div><svg id="wsvg" viewBox="0 0 300 300"></svg></div>
+  <div id="rres"></div>
+  <div class="acts" style="justify-content:center"><button class="btn-red" id="spin">Girar</button><button class="btn-ghost" id="wclose" hidden>Aceptar el reto</button></div></div>
+</div>
+<style>
+.proofbox{text-align:left;display:grid;gap:12px}.proofbox h2,.proofbox>p{text-align:center}
+.drop{display:grid;place-items:center;aspect-ratio:16/10;border:2px dashed var(--red2);border-radius:12px;background:#0f0b0c;cursor:pointer;overflow:hidden;color:var(--mut);text-align:center;padding:0;font-size:14px}
+.drop img{width:100%;height:100%;object-fit:cover}
+.drop:focus-within{outline:2px solid var(--red)}
+.fres{display:grid;gap:6px;max-height:240px;overflow-y:auto;margin-top:6px}
+.fr{display:grid;gap:0;text-align:left;background:#0f0b0c;border:1px solid var(--line);padding:8px 10px;min-height:44px;font-weight:600;font-size:14px}
+.fr small{color:var(--mut);font-weight:400;font-size:12px;overflow-wrap:anywhere}.fr.on{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.lb img{max-width:min(92vw,1100px);max-height:80vh;border-radius:12px;display:block}
+.lb .mbox{width:auto;padding:12px}
+</style>
+<div class="modal" id="proof" role="dialog" aria-modal="true" aria-labelledby="pt">
+  <div class="mbox proofbox"><h2 id="pt">Prueba de misión</h2><p id="psub" style="margin:0">Toma una foto de lo que hiciste con tu mano haciendo el pulgar arriba.</p>
+  <label class="drop" id="pdrop"><input type="file" id="pfile" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"><img id="pimg" alt="Vista previa de la foto" hidden><span id="ph">Toca para tomar o elegir la foto</span></label>
+  <label>Archivo o ruta donde quedó (opcional)<input id="ppath" maxlength="300" placeholder="Elige el archivo abajo o pega su ruta"></label>
+  <input type="file" id="fpick" style="position:absolute;opacity:0;width:1px;height:1px" tabindex="-1" aria-hidden="true">
+  <button type="button" class="btn-ghost" id="fopen">Elegir el archivo (guarda su nombre)</button>
+  <div class="acts" style="justify-content:center"><button class="btn-red" id="pok" disabled>Confirmar misión</button><button class="btn-ghost" id="pcancel">Cancelar</button></div></div>
+</div>
+<div class="modal lb" id="lb" role="dialog" aria-modal="true" aria-label="Foto de la misión"><div class="mbox"><img id="lbimg" alt=""><div class="acts" style="justify-content:center"><button class="btn-ghost" id="lbclose">Cerrar</button></div></div></div>
+<style>
+.gate{position:fixed;inset:0;z-index:70;background:radial-gradient(circle at 50% 30%,#3a0710,#0b0909 70%);display:none;place-items:center;padding:max(24px,env(safe-area-inset-top)) 20px 24px;overflow-y:auto}
+.gate.on{display:grid}
+.gbox{width:min(400px,100%);display:grid;gap:12px}
+.gbox h1{font-size:56px;text-align:center}.gbox h1 span{color:var(--red)}
+.gbox p{color:var(--mut);text-align:center;margin:0 0 6px}
+.gbox img{width:96px;height:96px;border-radius:22px;margin:0 auto;display:block}
+.linkb{background:transparent;color:var(--mut);font-weight:600;text-decoration:underline;min-height:40px}
+#lerr,#cfgerr{color:#ff6b78;text-align:center;font-size:14px;min-height:20px}
+#cfgtxt{min-height:160px}
+</style>
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gt">
+  <div class="gbox"><img src="apple-touch-icon.png" alt=""><h1 id="gt">Modo <span>Misión</span></h1>
+  <p>Entra con tu correo para tener tus misiones sincronizadas entre el iPhone y el Mac.</p>
+  <form id="lform" style="display:grid;gap:10px"><label>Correo<input id="lemail" type="email" autocomplete="email" required></label>
+  <label>Contraseña<input id="lpass" type="password" autocomplete="current-password" minlength="6" required></label>
+  <button class="btn-red" type="submit" id="lbtn">Entrar</button></form>
+  <button class="btn-ghost" id="lmode" type="button">Crear cuenta nueva</button>
+  <button class="linkb" id="lforgot" type="button">Olvidé mi contraseña</button>
+  <div id="lerr" aria-live="polite"></div></div>
+</div>
+<div class="gate" id="setup" role="dialog" aria-modal="true" aria-labelledby="st">
+  <div class="gbox"><img src="apple-touch-icon.png" alt=""><h1 id="st">Modo <span>Misión</span></h1>
+  <p>Falta conectar Firebase. Pega aquí la configuración de tu proyecto (el bloque firebaseConfig).</p>
+  <textarea id="cfgtxt" placeholder="const firebaseConfig = { apiKey: ... }"></textarea>
+  <button class="btn-red" id="cfgok" type="button">Conectar</button>
+  <button class="linkb" id="cfgskip" type="button">Usar solo en este dispositivo</button>
+  <div id="cfgerr" aria-live="polite"></div></div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+// Pega aquí la configuración de tu proyecto de Firebase (o pégala dentro de la app la primera vez):
+const FIREBASE_CONFIG={apiKey:"AIzaSyAU2-hzQOub3zRsqGkj1_hb0UtWsTz1680",authDomain:"modo-mision-8f39c.firebaseapp.com",projectId:"modo-mision-8f39c",storageBucket:"modo-mision-8f39c.firebasestorage.app",messagingSenderId:"649708781146",appId:"1:649708781146:web:9c0bb8834e00a44501a263"};
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
+const xpFor=(s,e)=>Math.min(200,Math.max(25,Math.round((mins(e)-mins(s))/30*25/5)*5));
+const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const photos={},okData=v=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v||'');
+const photoSrc=t=>okData(photos[t.id])?photos[t.id]:(okData(t.photoData)?t.photoData:'');
+const fmtD=k=>{const d=pd(k);return`${DIAS[d.getDay()].toLowerCase()} ${d.getDate()} de ${MESES[d.getMonth()]}`};
+const LS='modomision.v1', PER=300;
+let tasks=[], retos=['20 flexiones','Una hora menos de juegos','Madrugar 30 min mañana','Ducha fría','Sin redes hasta la próxima misión','Ordenar el escritorio'];
+let sel=dk(new Date()), fdb=null, auth=null, user=null, unsub=[], audio=null, beepT=null, curAlarm=null, failId=null, rot=0;
+const shown=new Set(), snooze={};
+
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){tasks=j.tasks||[];if(j.retos?.length)retos=j.retos}}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({tasks,retos}))}catch(e){}};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)};
+
+const base=()=>'users/'+user.uid,clean=o=>JSON.parse(JSON.stringify(o));
+function put(t){const i=tasks.findIndex(x=>x.id===t.id);if(i<0)tasks.push(t);else tasks[i]=t;saveLocal();render();
+  if(fdb&&user)setDoc(doc(fdb,base()+'/tasks/'+t.id),clean(t)).catch(()=>toast('No se pudo sincronizar'))}
+function del(id){const t=tasks.find(x=>x.id===id);tasks=tasks.filter(t=>t.id!==id);saveLocal();render();
+  if(fdb&&user){deleteDoc(doc(fdb,base()+'/tasks/'+id)).catch(()=>{});if(t?.hasPhoto)deleteDoc(doc(fdb,base()+'/photos/'+id)).catch(()=>{})}}
+function putRetos(){saveLocal();renderRetos();if(fdb&&user)setDoc(doc(fdb,base()+'/meta/settings'),{retos}).catch(()=>{})}
+const loading=new Set();
+function needPhotos(list){if(!fdb||!user)return;list.forEach(t=>{if(t.hasPhoto&&!photos[t.id]&&!loading.has(t.id)){loading.add(t.id);
+  getDoc(doc(fdb,base()+'/photos/'+t.id)).then(s=>{const v=s.data()?.data;if(okData(v)){photos[t.id]=v;render()}}).catch(()=>{}).finally(()=>loading.delete(t.id))}})}
+
+function totals(){let xp=0;for(const t of tasks){if(t.status==='done')xp+=t.xp;if(t.status==='failed'||t.status==='paid')xp-=Math.floor(t.xp/2);if(t.status==='paid')xp+=Math.round(t.xp*1.5)}
+  xp=Math.max(0,xp);let st=0;const d=new Date();
+  for(let i=0;i<400;i++){const k=dk(d),ts=tasks.filter(t=>t.date===k);d.setDate(d.getDate()-1);if(!ts.length)continue;
+    const ok=ts.every(t=>t.status==='done');if(i===0&&!ok){if(ts.some(t=>t.status==='failed'||t.status==='paid'))break;continue}if(!ok)break;st++}
+  return{xp,st,lv:Math.floor(xp/PER)+1,debts:tasks.filter(t=>t.status==='failed')}}
+
+function floatXp(txt,neg){const f=$('#float');f.textContent=txt;f.style.color=neg?'var(--red)':'#fff';f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
+
+function render(){
+  const{xp,st,lv,debts}=totals();
+  $('#xp').textContent=xp;$('#streak').textContent=st;$('#debtn').textContent=debts.length;$('#lv').textContent=lv;
+  $('#lvtxt').textContent='Nivel '+lv;$('#lvnext').textContent=`${xp%PER} / ${PER} XP`;$('#barfill').style.width=(xp%PER)/PER*100+'%';
+  const base=pd(sel),today=dk(new Date());let h='';
+  for(let i=-3;i<=3;i++){const d=new Date(base);d.setDate(d.getDate()+i);const k=dk(d),n=tasks.some(t=>t.date===k||t.due===k);
+    h+=`<button class="day${k===sel?' sel':''}${k===today?' today':''}" data-d="${k}"><small>${DIAS[d.getDay()]}</small><span class="big">${d.getDate()}</span>${n?'<i></i>':'<span style="height:6px"></span>'}</button>`}
+  $('#strip').innerHTML=h;
+  $('#daytitle').textContent=sel===today?'Hoy':`${DIAS[base.getDay()]} ${base.getDate()} de ${MESES[base.getMonth()]}`;
+  const day=tasks.filter(t=>t.date===sel).sort((a,b)=>mins(a.start)-mins(b.start));
+  const dn=day.filter(t=>t.status==='done').length,dues=tasks.filter(t=>t.due===sel);needPhotos(day);
+  $('#daysum').textContent=day.length?`${dn} de ${day.length} completadas · ${day.reduce((a,t)=>a+t.xp,0)} XP en juego`:'';
+  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
+  $('#list').innerHTML=day.length?day.map(t=>{
+    const past=sel<today||(sel===today&&nm>=mins(t.end)),live=sel===today&&nm>=mins(t.start)&&nm<mins(t.end);
+    let chips=`<span class="chip">${t.xp} XP</span>`+(t.due?`<span class="chip o">Entrega: ${esc(fmtD(t.due))}</span>`:''),acts='';
+    if(t.status==='pending'){if(live)chips+='<span class="chip r">En curso</span>';else if(past)chips+='<span class="chip o">¿La hiciste?</span>';
+      acts=`<button class="btn-red" data-a="done" data-id="${t.id}">${past?'La hice':'Completar'}</button><button class="btn-ghost" data-a="fail" data-id="${t.id}">No la hice</button>`}
+    if(t.status==='done')chips+='<span class="chip">Completada</span>';
+    if(t.status==='failed')chips+=`<span class="chip r">Deuda −${Math.floor(t.xp/2)} XP</span>`+(t.reto?`<span>Reto: ${esc(t.reto)}</span>`:'');
+    if(t.status==='paid')chips+='<span class="chip o">Deuda pagada</span>'+(t.reto?`<span>Reto: ${esc(t.reto)}</span>`:'');
+    if(t.status==='failed')acts=`<button class="btn-red" data-a="pay" data-id="${t.id}">Pagar deuda +${Math.round(t.xp*1.5)} XP</button>`+(t.reto?'':`<button class="btn-ghost" data-a="spin" data-id="${t.id}">Girar ruleta</button>`);
+    if(t.status==='done'||t.status==='paid')acts=`<button class="btn-ghost" data-a="edit" data-id="${t.id}">${t.hasPhoto||photoSrc(t)?'Editar prueba':'Añadir foto y archivo'}</button>`;
+    const src=photoSrc(t);
+    return`<article class="task ${t.status}${live&&t.status==='pending'?' live':''}">${src?`<button class="cover" data-a="view" data-id="${t.id}" aria-label="Ver foto de la misión"><img src="${src}" alt="" loading="lazy"></button>`:''}<div class="t">${esc(t.start)}<small>${esc(t.end)}</small></div>
+      <div><h3>${esc(t.title)}</h3><div class="meta">${chips}</div>${t.path?`<div class="path"><code>${esc(t.path)}</code><button data-a="copy" data-id="${t.id}">Copiar</button></div>`:''}${acts?`<div class="acts">${acts}</div>`:''}</div>
+      <button class="x" data-a="del" data-id="${t.id}" aria-label="Borrar misión">×</button></article>`}).join('')+dues.map(t=>`<article class="task due"><div class="t">Entrega</div><div><h3>${esc(t.title)}</h3><div class="meta"><span class="chip r">Hoy se entrega</span><span>Misión del ${esc(fmtD(t.date))} · ${t.status==='done'||t.status==='paid'?'lista':'pendiente'}</span></div></div></article>`).join('')
+    :dues.length?dues.map(t=>`<article class="task due"><div class="t">Entrega</div><div><h3>${esc(t.title)}</h3><div class="meta"><span class="chip r">Hoy se entrega</span><span>Misión del ${esc(fmtD(t.date))} · ${t.status==='done'||t.status==='paid'?'lista':'pendiente'}</span></div></div></article>`).join('')
+    :`<div class="empty"><p>No hay misiones este día. Escríbele al chat de arriba qué tienes que hacer.</p>${sel===today&&!tasks.length?'<button class="btn-ghost" id="demo">Cargar un día de ejemplo</button><div class="sample">Las misiones de ejemplo se pueden borrar con la ×.</div>':''}</div>`;
+  $('#debts').innerHTML=debts.length?debts.sort((a,b)=>a.date<b.date?-1:1).map(t=>`<div class="debt"><div>${esc(t.title)}<small>${esc(t.date)} · ${t.reto?'Reto: '+esc(t.reto):'Sin reto aún'}</small></div><button class="btn-red" data-a="pay" data-id="${t.id}">+${Math.round(t.xp*1.5)}</button></div>`).join(''):'<p style="margin:0">Sin deudas. Así se juega.</p>';
+  renderRetos();
+}
+function renderRetos(){$('#retos').innerHTML=retos.map((r,i)=>`<span class="chip">${esc(r)}<button data-r="${i}" aria-label="Quitar reto">×</button></span>`).join('')}
+
+const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+$('#rform').addEventListener('submit',e=>{e.preventDefault();const v=$('#rinput').value.trim();if(!v)return;retos.push(v);$('#rinput').value='';putRetos()});
+$('#retos').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;if(retos.length<=2)return toast('La ruleta necesita al menos 2 retos');retos.splice(+b.dataset.r,1);putRetos()});
+$('#strip').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){sel=b.dataset.d;render()}});
+const shift=n=>{const d=pd(sel);d.setDate(d.getDate()+n);sel=dk(d);render()};
+$('#prev').onclick=()=>shift(-7);$('#next').onclick=()=>shift(7);
+
+document.addEventListener('click',e=>{
+  if(e.target.id==='demo'){const d=sel,n=new Date(),h=n.getHours();
+    [[h,h+1,'Grabar video para el canal'],[h+1,h+2,'Ir al gym'],[h+3,h+4,'Hacer mercado']].forEach(([a,b,t])=>{if(b<=23)put({id:uid(),date:d,start:pad(a)+':00',end:pad(b)+':00',title:t,xp:xpFor(pad(a)+':00',pad(b)+':00'),status:'pending',ack:false,reto:''})});return}
+  const b=e.target.closest('[data-a]');if(!b)return;const t=tasks.find(x=>x.id===b.dataset.id);if(!t)return;const a=b.dataset.a;
+  if(a==='del')return del(t.id);
+  if(a==='done'||a==='pay'||a==='edit')openProof(t,a);
+  if(a==='fail'){put({...t,status:'failed',ack:true});floatXp('−'+Math.floor(t.xp/2)+' XP',1);openWheel(t.id)}
+  if(a==='view'){$('#lbimg').src=photoSrc(t);$('#lbimg').alt='Prueba: '+t.title;$('#lb').classList.add('on');$('#lbclose').focus()}
+  if(a==='copy')navigator.clipboard.writeText(t.path).then(()=>toast('Copiado'),()=>toast('No se pudo copiar'));
+  if(a==='spin')openWheel(t.id);
+});
+
+function drawWheel(){const n=retos.length,sg=360/n,P=a=>[150+140*Math.sin(a*Math.PI/180),150-140*Math.cos(a*Math.PI/180)];let s='';
+  retos.forEach((r,i)=>{const[x1,y1]=P(i*sg),[x2,y2]=P((i+1)*sg),mid=i*sg+sg/2,lab=r.length>18?r.slice(0,17)+'…':r;
+    s+=`<path d="M150 150L${x1} ${y1}A140 140 0 ${sg>180?1:0} 1 ${x2} ${y2}Z" fill="${i%2?'#7c0b16':'#e3192b'}" stroke="#0b0909" stroke-width="2"/>
+    <text transform="rotate(${mid} 150 150) translate(150 24) rotate(90)" fill="#fff" font-size="12" font-family="Manrope" font-weight="800" dominant-baseline="middle">${esc(lab)}</text>`});
+  $('#wsvg').innerHTML=s+'<circle cx="150" cy="150" r="22" fill="#0b0909" stroke="#fff" stroke-width="3"/>'}
+function openWheel(id){failId=id;drawWheel();$('#rres').textContent='';$('#spin').hidden=false;$('#wclose').hidden=true;$('#wheel').classList.add('on');$('#spin').focus()}
+$('#spin').onclick=()=>{const n=retos.length,sg=360/n,idx=Math.floor(Math.random()*n),target=(360-(idx*sg+sg/2))%360;
+  rot+=360*5+((target-rot%360)+360)%360;$('#wsvg').style.transform=`rotate(${rot}deg)`;$('#spin').hidden=true;
+  setTimeout(()=>{const r=retos[idx];$('#rres').textContent=r;$('#wclose').hidden=false;$('#wclose').focus();const t=tasks.find(x=>x.id===failId);if(t)put({...t,reto:r})},matchMedia('(prefers-reduced-motion:reduce)').matches?50:4300)};
+$('#wclose').onclick=()=>$('#wheel').classList.remove('on');
+
+function unlockAudio(){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();return true}catch(e){return false}}
+document.addEventListener('pointerdown',unlockAudio,{once:true});
+$('#sound').onclick=()=>{if(unlockAudio())beep();try{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission().then(p=>toast(p==='granted'?'Sonido y avisos activados':'Sonido activado; los avisos quedaron desactivados'));else toast('Sonido activado mientras la app esté abierta')}catch(e){toast('Sonido activado')}};
+function beep(){if(!audio)return;const t=audio.currentTime;[0,.18,.36].forEach((d,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=i===2?1046:784;
+  g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.18,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.15);o.connect(g).connect(audio.destination);o.start(t+d);o.stop(t+d+.16)})}
+function alarm(t){curAlarm=t;shown.add(t.id);$('#ovt').textContent=t.title;$('#ovw').textContent=`${t.start} – ${t.end} · ${t.xp} XP en juego`;$('#ov').classList.add('on');$('#go').focus();
+  let n=0;clearInterval(beepT);beep();beepT=setInterval(()=>{if(++n>40)clearInterval(beepT);else beep()},1500);
+  try{if(!t.test&&'Notification'in window&&Notification.permission==='granted'&&document.visibilityState!=='visible')new Notification('Modo Misión',{body:`${t.title} (${t.start}–${t.end})`,icon:'apple-touch-icon.png'})}catch(e){}}
+function closeAlarm(){clearInterval(beepT);$('#ov').classList.remove('on');curAlarm=null}
+$('#go').onclick=()=>{const t=curAlarm;closeAlarm();if(t&&!t.test){put({...t,ack:true});floatXp('¡A darle!')}};
+$('#snz').onclick=()=>{const t=curAlarm;closeAlarm();if(t){snooze[t.id]=Date.now()+5*60000;shown.delete(t.id);toast('Te aviso en 5 minutos')}};
+$('#test').onclick=()=>{unlockAudio();const n=new Date();alarm({id:'test',test:true,title:'Grabar video de prueba',start:pad(n.getHours())+':'+pad(n.getMinutes()),end:pad(Math.min(23,n.getHours()+2))+':00',xp:100})};
+function tick(){const n=new Date(),k=dk(n),m=n.getHours()*60+n.getMinutes();
+  if(!curAlarm)for(const t of tasks){if(t.date!==k||t.status!=='pending'||t.ack||shown.has(t.id)||(snooze[t.id]||0)>Date.now())continue;
+    if(m>=mins(t.start)&&m<mins(t.end)){alarm(t);break}}
+  if(tick.m!==m){tick.m=m;render()}}
+setInterval(tick,10000);
+
+const ics=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+function buildIcs(){const today=dk(new Date()),lim=new Date();lim.setDate(lim.getDate()+21);const L=dk(lim);
+  const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const ev=tasks.filter(t=>t.status==='pending'&&t.date>=today&&t.date<=L).map(t=>{const d=t.date.replace(/-/g,'');
+    return['BEGIN:VEVENT',`UID:${t.id}@modomision`,`DTSTAMP:${st}`,`DTSTART:${d}T${t.start.replace(':','')}00`,`DTEND:${d}T${t.end.replace(':','')}00`,`SUMMARY:${ics('Misión: '+t.title)}`,`DESCRIPTION:${ics(t.xp+' XP en juego. Abre Modo Misión para arrancar.')}`,
+      'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('En 5 minutos: '+t.title)}`,'TRIGGER:-PT5M','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('¡Ahora! '+t.title)}`,'TRIGGER:PT0S','END:VALARM','END:VEVENT'].join('\r\n')});
+  tasks.filter(t=>t.due&&t.due>=today&&t.status!=='done'&&t.status!=='paid').forEach(t=>{const d=pd(t.due);d.setDate(d.getDate()+1);
+    ev.push(['BEGIN:VEVENT',`UID:${t.id}-entrega@modomision`,`DTSTAMP:${st}`,`DTSTART;VALUE=DATE:${t.due.replace(/-/g,'')}`,`DTEND;VALUE=DATE:${dk(d).replace(/-/g,'')}`,`SUMMARY:${ics('Entrega: '+t.title)}`,
+      'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('Mañana se entrega: '+t.title)}`,'TRIGGER:-PT15H','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('Hoy se entrega: '+t.title)}`,'TRIGGER:PT9H','END:VALARM','END:VEVENT'].join('\r\n'))});
+  return{n:ev.length,txt:['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Modo Mision//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH',...ev,'END:VCALENDAR'].join('\r\n')}}
+$('#ics').onclick=async()=>{const{n,txt}=buildIcs();if(!n)return toast('No hay misiones pendientes en las próximas 3 semanas');
+  try{const u=URL.createObjectURL(new Blob([txt],{type:'text/calendar'})),a=document.createElement('a');a.href=u;a.download='modo-mision.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+    toast(`${n} eventos listos: ábrelos con Calendario`)}catch(e){$('#icstxt').value=txt;$('#icsbox').hidden=false}};
+$('#copy').onclick=()=>navigator.clipboard.writeText($('#icstxt').value).then(()=>toast('Copiado'),()=>toast('No se pudo copiar'));
+
+
+
+const log=$('#log'),quick=$('#quick');
+let chat={step:'task',pending:'',draft:null},busy=false;
+function say(html,who='bot'){const m=document.createElement('div');m.className='msg '+who;m.innerHTML=html;log.appendChild(m);log.scrollTop=log.scrollHeight;return m}
+function setQuick(arr){quick._a=arr;quick.innerHTML=arr.map((q,i)=>`<button type="button" data-q="${i}">${esc(q.l)}</button>`).join('')}
+quick.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b||busy)return;const q=quick._a[+b.dataset.q];setQuick([]);say(esc(q.l),'me');q.f()});
+say('Cuéntame qué tienes que hacer y cuándo, sea trabajo o vida diaria. Por ejemplo: <b>editar video de TikTok el sábado de 9 a 10 de la mañana</b> o <b>ir al gym mañana a las 6 de la tarde</b>.');
+const isD=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||''),isT=s=>/^\d{2}:\d{2}$/.test(s||'')&&mins(s)<24*60;
+const WDN=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+function ctx(){const n=new Date(),l=[];for(let i=0;i<15;i++){const d=new Date(n);d.setDate(n.getDate()+i);l.push(`${WDN[d.getDay()]} ${dk(d)}`)}
+  return`Hoy es ${l[0]} y son las ${pad(n.getHours())}:${pad(n.getMinutes())}. Próximos días: ${l.join(', ')}.`}
+const ai=()=>Promise.reject({code:'local'});
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function localDate(s){const t=norm(s),n=new Date();let d=null;
+  if(/pasado manana/.test(t)){d=new Date(n);d.setDate(n.getDate()+2)}
+  else if(/\bmanana\b/.test(t.replace(/(de|por) la manana/g,''))){d=new Date(n);d.setDate(n.getDate()+1)}
+  else if(/\bhoy\b/.test(t))d=new Date(n);
+  else{const W=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'],i=W.findIndex(w=>new RegExp('\\b'+w+'\\b').test(t));
+    if(i>=0){d=new Date(n);d.setDate(n.getDate()+(i-n.getDay()+7)%7)}
+    else{const m=t.match(/\b(?:el|dia)\s+(\d{1,2})\b/);if(m&&+m[1]<=31){d=new Date(n.getFullYear(),n.getMonth(),+m[1]);if(d<new Date(n.getFullYear(),n.getMonth(),n.getDate()))d.setMonth(d.getMonth()+1)}}}
+  return d?dk(d):null}
+function localTask(s0){let due=null;const dm=s0.match(/[,.]?\s*(?:y\s+)?(?:se\s+)?(?:entrega|entregar|entregarlo|entregarla|para entregar)\b(.*)$/i);if(dm){due=localDate(dm[1]);s0=s0.slice(0,dm.index)}
+  const s=s0,t=norm(s),date=localDate(s),pm=/(tarde|noche|\d\s*p\.?\s*m\b|\bpm\b)/.test(t),fix=h=>pm&&h<12?h+12:h;let start,end,m;
+  if(m=t.match(/(?:de|desde)\s+(?:las\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:am|pm)?\s*(?:a|hasta)\s+(?:las\s+)?(\d{1,2})(?::(\d{2}))?/)){let a=fix(+m[1]),b=fix(+m[3]);if(b<=a&&b+12<24)b+=12;start=pad(a)+':'+(m[2]||'00');end=pad(b)+':'+(m[4]||'00')}
+  else if(m=t.match(/(?:a las|a la)\s+(\d{1,2})(?::(\d{2}))?/)||t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(?:am|pm|a\.m|p\.m)\b/)){const a=fix(+m[1]);start=pad(a)+':'+(m[2]||'00');end=pad(Math.min(23,a+1))+':'+(m[2]||'00')}
+  if(!date)return{ok:false,ask:'¿Para qué día es?'};if(!start||!isT(start))return{ok:false,ask:'¿A qué hora? Por ejemplo: de 9 a 10 de la mañana.'};
+  let title=s.replace(/\s*\b(para\s+)?(el\s+)?(hoy|mañana|manana|pasado mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)\b.*$/i,'').replace(/\s*\b(de|desde|a las)\s+\d.*$/i,'').trim()||s;
+  title=title.replace(/\s*\b(a las|a la)\s+\d.*$/i,'').replace(/\s*\b\d{1,2}(:\d{2})?\s*(am|pm)\b.*$/i,'').trim()||s;
+  return{ok:true,title:title.charAt(0).toUpperCase()+title.slice(1),date,start,end,due}}
+async function handle(text){
+  if(chat.step==='due')return handleDue(text);
+  const full=(chat.pending?chat.pending+' ':'')+text,w=say('Pensando…','bot wait');busy=true;let r;
+  try{r=await ai(`${ctx()}
+Eres el asistente de agenda de una app de tareas. Convierte el mensaje del usuario en UNA misión.
+Reglas: "mañana" sola es el día siguiente, pero "de la mañana" significa AM. Un día de la semana es su próxima fecha de la lista (hoy cuenta si esa hora aún no pasa). Horas en formato 24 h; "tarde" y "noche" son PM. Si solo da la hora de inicio, dura 1 hora. "title": corto, en español, empieza con un verbo en infinitivo y no incluye fecha ni hora. Si el mensaje dice cuándo se entrega, pon esa fecha en "due"; si no, null.
+Responde SOLO JSON así: {"ok":true,"title":"Editar video de TikTok","date":"YYYY-MM-DD","start":"09:00","end":"10:00","due":null}
+Si falta el día o la hora, o no es una tarea: {"ok":false,"ask":"una pregunta corta en español"}.
+Mensaje: """${full}"""`)}
+  catch(e){if(e?.code==='rate_limited'){w.remove();busy=false;return say('Muchas solicitudes seguidas. Espera un momento y vuelve a intentar.')}r=localTask(full)}
+  w.remove();busy=false;
+  if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=full;return say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'))}
+  if(!isT(r.end)||mins(r.end)<=mins(r.start)){const a=Math.min(23*60+59,mins(r.start)+60);r.end=pad(Math.floor(a/60))+':'+pad(a%60)}
+  chat.pending='';const d=chat.draft={title:String(r.title||text).slice(0,80),date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null};
+  if(d.due)return commit();
+  chat.step='due';const nx=pd(d.date);nx.setDate(nx.getDate()+1);
+  say(`Entendido: <b>${esc(d.title)}</b>, ${esc(fmtD(d.date))} de ${esc(d.start)} a ${esc(d.end)}.<br>¿Qué día se debe entregar?`);
+  setQuick([{l:'Ese mismo día',f:()=>{d.due=d.date;commit()}},{l:'Al día siguiente',f:()=>{d.due=dk(nx);commit()}},{l:'No tiene entrega',f:()=>{d.due=null;commit()}},{l:'Cancelar',f:()=>{chat.step='task';chat.draft=null;say('Listo, no agendé nada.')}}]);
+}
+async function handleDue(text){const d=chat.draft,w=say('Pensando…','bot wait');busy=true;let r;
+  try{r=await ai(`${ctx()}
+Hay una misión "${d.title.replace(/"/g,"'")}" agendada el ${d.date}. El usuario respondió cuándo se debe entregar: """${text}""". Si dice que no hay entrega, "due" es null.
+Responde SOLO JSON: {"due":"YYYY-MM-DD"} o {"due":null}. Si no se entiende: {"due":"?"}.`)}
+  catch(e){r={due:/\b(no|ninguna|sin)\b/.test(norm(text))?null:(localDate(text)||'?')}}
+  w.remove();busy=false;
+  if(r&&r.due===null){d.due=null;return commit()}
+  if(!isD(r?.due))return say('No entendí la fecha. Dime por ejemplo: <b>el lunes</b>, <b>el 20</b> o <b>no tiene entrega</b>.');
+  d.due=r.due;commit()}
+function commit(){const d=chat.draft;chat.step='task';chat.draft=null;setQuick([]);
+  const t={id:uid(),date:d.date,start:d.start,end:d.end,title:d.title,xp:xpFor(d.start,d.end),status:'pending',ack:false,reto:'',due:d.due||''};
+  sel=t.date;put(t);
+  const m=say(`Agendado.<div class="conf"><span class="big">${esc(fmtD(t.date))} · ${esc(t.start)}–${esc(t.end)}</span><span>${esc(t.title)} · ${t.xp} XP</span>${t.due?`<span>Entrega: ${esc(fmtD(t.due))}</span>`:'<span>Sin fecha de entrega</span>'}</div>${t.due&&t.due<t.date?'<div style="margin-top:6px;color:#ff6b78">Ojo: la entrega queda antes del día de la misión.</div>':''}<div class="acts"><button class="btn-ghost" type="button">Deshacer</button></div>`);
+  m.querySelector('.acts button').onclick=e=>{del(t.id);e.target.closest('.acts').innerHTML='<span style="color:var(--mut);font-size:13px">Quitada de la agenda.</span>'}}
+$('#cform').addEventListener('submit',e=>{e.preventDefault();const v=$('#cinput').value.trim();if(!v||busy)return;$('#cinput').value='';say(esc(v),'me');setQuick([]);handle(v).catch(()=>{busy=false;say('Algo falló. Intenta de nuevo.')})});
+
+let proof=null;
+function shrink(file,max){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res({blob:b,canvas:c}):rej(),'image/jpeg',.82)};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+function openProof(t,mode){proof={t,mode,blob:null,file:null};const src=photoSrc(t);
+  $('#pt').textContent=mode==='pay'?'Pagar deuda':mode==='edit'?'Prueba de misión':'¿Misión cumplida?';
+  $('#psub').textContent=`${t.title}. Toma una foto de lo que hiciste (la pantalla, el cuarto ordenado, el gym…) con tu mano haciendo el pulgar arriba.`;
+  $('#pimg').hidden=!src;if(src)$('#pimg').src=src;$('#ph').hidden=!!src;$('#ph').textContent='Toca para tomar o elegir la foto';
+  $('#ppath').value=t.path||'';$('#pfile').value='';$('#pok').disabled=!src;
+  $('#pok').textContent=mode==='done'?`Confirmar +${t.xp} XP`:mode==='pay'?`Pagar +${Math.round(t.xp*1.5)} XP`:'Guardar';
+  $('#proof').classList.add('on');$('#pfile').focus()}
+$('#pfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f||!proof)return;$('#ph').hidden=false;$('#pimg').hidden=true;$('#ph').textContent='Preparando foto…';
+  try{const{blob}=await shrink(f,1600);proof.blob=blob;proof.file=f;$('#pimg').src=URL.createObjectURL(blob);$('#pimg').hidden=false;$('#ph').hidden=true;$('#pok').disabled=false}
+  catch(err){$('#ph').textContent='No pude abrir esa imagen. Prueba con una foto JPG o PNG.'}});
+$('#pcancel').onclick=()=>{$('#proof').classList.remove('on');proof=null};
+$('#pok').onclick=async()=>{if(!proof)return;const{t,mode}=proof,b=$('#pok');b.disabled=true;b.textContent='Guardando…';
+  const u={...tasks.find(x=>x.id===t.id)||t,path:$('#ppath').value.trim().slice(0,300),proofAt:Date.now()};
+  if(proof.file){try{let data='';for(const[mx,q]of[[1100,.75],[800,.7],[560,.65]]){const{canvas}=await shrink(proof.file,mx);data=canvas.toDataURL('image/jpeg',q);if(data.length<850000)break}
+      photos[t.id]=data;u.hasPhoto=true;delete u.photo;delete u.photoData;
+      if(fdb&&user)setDoc(doc(fdb,base()+'/photos/'+t.id),{data}).catch(()=>toast('La foto no se pudo subir'));else u.photoData=data}
+    catch(e2){b.disabled=false;b.textContent='Intentar de nuevo';return toast('No se pudo guardar la foto')}}
+  if(mode==='done'){u.status='done';u.ack=true;floatXp('+'+t.xp+' XP')}
+  if(mode==='pay'){u.status='paid';floatXp('+'+Math.round(t.xp*1.5)+' XP')}
+  $('#proof').classList.remove('on');proof=null;put(u)};
+$('#fopen').onclick=()=>{$('#fpick').value='';$('#fpick').click()};
+$('#fpick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;$('#ppath').value=f.name;toast('Guardado el nombre del archivo')});
+$('#lbclose').onclick=()=>$('#lb').classList.remove('on');
+$('#lb').addEventListener('click',e=>{if(e.target.id==='lb')$('#lb').classList.remove('on')});
+$('#q').addEventListener('input',()=>{const q=norm($('#q').value.trim());if(!q){$('#qres').innerHTML='';return}
+  const r=tasks.filter(t=>norm((t.title||'')+' '+(t.path||'')).includes(q)).sort((a,b)=>a.date<b.date?1:-1).slice(0,8);
+  $('#qres').innerHTML=r.length?r.map(t=>`<button class="qr" data-go="${t.date}"><b>${esc(fmtD(t.date).replace(/ de .*/,''))}</b><span>${esc(t.title)}</span><small>${t.path?esc(t.path):esc(t.start+'–'+t.end)}</small></button>`).join(''):'<div class="sample">Nada con ese nombre.</div>'});
+$('#qres').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;sel=b.dataset.go;$('#q').value='';$('#qres').innerHTML='';render();$('#daytitle').scrollIntoView({behavior:'smooth',block:'start'})});
+
+const AUTHMSG={'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'No hay una cuenta con ese correo.',
+  'auth/email-already-in-use':'Ya existe una cuenta con ese correo. Toca "Ya tengo cuenta".','auth/weak-password':'La contraseña debe tener al menos 6 caracteres.','auth/invalid-email':'Ese correo no es válido.',
+  'auth/operation-not-allowed':'Falta activar "Correo electrónico/contraseña" en Firebase Authentication.','auth/network-request-failed':'Sin conexión. Revisa tu internet.','auth/too-many-requests':'Demasiados intentos. Espera un momento.'};
+let creating=false;
+$('#lmode').onclick=()=>{creating=!creating;$('#lbtn').textContent=creating?'Crear cuenta':'Entrar';$('#lmode').textContent=creating?'Ya tengo cuenta':'Crear cuenta nueva';$('#lpass').autocomplete=creating?'new-password':'current-password';$('#lerr').textContent=''};
+$('#lform').addEventListener('submit',async e=>{e.preventDefault();if(!auth)return;const em=$('#lemail').value.trim(),pw=$('#lpass').value,b=$('#lbtn');b.disabled=true;$('#lerr').textContent='';
+  try{creating?await createUserWithEmailAndPassword(auth,em,pw):await signInWithEmailAndPassword(auth,em,pw)}catch(err){$('#lerr').textContent=AUTHMSG[err.code]||('No se pudo entrar ('+err.code+')')}finally{b.disabled=false}});
+$('#lforgot').onclick=()=>{const em=$('#lemail').value.trim();if(!em)return $('#lerr').textContent='Escribe tu correo arriba y vuelve a tocar aquí.';
+  sendPasswordResetEmail(auth,em).then(()=>$('#lerr').textContent='Te envié un correo para cambiar la contraseña.',err=>$('#lerr').textContent=AUTHMSG[err.code]||'No se pudo enviar el correo.')};
+$('#logout').onclick=()=>{if(auth&&user)signOut(auth).then(()=>{tasks=[];saveLocal();render()});else toast('No hay sesión abierta')};
+function parseCfg(txt){const o={};for(const m of txt.matchAll(/(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId|measurementId)\s*["']?\s*:\s*["']([^"']+)["']/g))o[m[1]]=m[2];return o.apiKey&&o.projectId&&o.appId?o:null}
+$('#cfgok').onclick=()=>{const c=parseCfg($('#cfgtxt').value);if(!c)return $('#cfgerr').textContent='No encontré apiKey, projectId y appId. Copia el bloque completo.';
+  try{localStorage.setItem('modomision.fb',JSON.stringify(c))}catch(e){}location.reload()};
+$('#cfgskip').onclick=()=>{$('#setup').classList.remove('on');$('#sync').textContent='Solo en este dispositivo'};
+function startFirebase(cfg){
+  const app=initializeApp(cfg);auth=getAuth(app);
+  try{fdb=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fdb=initializeFirestore(app,{})}
+  onAuthStateChanged(auth,u=>{unsub.forEach(f=>f());unsub=[];user=u;
+    if(!u){$('#gate').classList.add('on');$('#acct').textContent='Sin sesión';$('#sync').textContent='Sin sesión';return}
+    $('#gate').classList.remove('on');$('#acct').textContent='Conectado como '+u.email;$('#sync').textContent='Conectando…';
+    unsub.push(onSnapshot(collection(fdb,base()+'/tasks'),{includeMetadataChanges:true},snap=>{
+      tasks=snap.docs.map(d=>({...d.data(),id:d.id}));saveLocal();render();
+      $('#sync').textContent=snap.metadata.fromCache?'Sin conexión · se sincroniza al volver':'Sincronizado entre tus dispositivos'},
+      err=>{$('#sync').textContent='Error de sincronización';toast(err.code==='permission-denied'?'Revisa las reglas de Firestore':'No se pudo sincronizar')}));
+    unsub.push(onSnapshot(doc(fdb,base()+'/meta/settings'),s=>{const r=s.data()?.retos;if(r?.length>=2){retos=[...r];saveLocal();renderRetos()}},()=>{}));
+  })}
+let cfg=FIREBASE_CONFIG;try{cfg=cfg||JSON.parse(localStorage.getItem('modomision.fb')||'null')}catch(e){}
+if(cfg){try{startFirebase(cfg)}catch(e){$('#setup').classList.add('on');$('#cfgerr').textContent='La configuración guardada no funcionó. Pégala de nuevo.'}}else $('#setup').classList.add('on');
+
+render();tick();
+}
+</script>
+</body>
+</html>
