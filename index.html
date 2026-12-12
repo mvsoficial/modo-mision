@@ -21,6 +21,7 @@
    LAYOUT: HUD arriba, horario a la izquierda, panel de control a la derecha; en celular todo en una columna. */
 :root{color-scheme:dark;--bg:#0b0909;--pan:#151012;--pan2:#1d1517;--line:#2d2124;--ink:#f4eeec;--mut:#a3979a;--red:#e3192b;--red2:#7c0b16;--ok:#f4eeec}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;letter-spacing:.02em;line-height:1.05;margin:0}
 button,input{font:inherit;color:inherit}
@@ -64,6 +65,35 @@ input{background:#0f0b0c;border:1px solid var(--line);border-radius:10px;min-hei
   </div>
 </div></header>
 <div id="float"></div>
+<style>
+.tabs{max-width:1240px;margin:0 auto;padding:14px max(4vw,16px) 0;display:flex;gap:8px}
+.tabs button{background:var(--pan);border:1px solid var(--line);border-radius:99px;min-height:40px;font-size:14px}
+.tabs button.on{background:var(--red);border-color:var(--red);color:#fff}
+.tv{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 60px;display:grid;gap:22px}
+.tv-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px}
+.tv-head h2{font-size:clamp(34px,5vw,48px)}.tv-head span{color:var(--mut);font-size:14px}
+.tv-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:22px;align-items:start}
+@media(max-width:900px){.tv-grid{grid-template-columns:1fr}}
+.rank{display:grid;gap:8px}
+.rk{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.rk b{font:400 24px "Bebas Neue";color:var(--red);text-align:center}.rk small{display:block;color:var(--mut);font-size:12px}
+.rk .big{font-size:26px}
+.dnav{display:flex;align-items:center;gap:10px}.dnav h3{margin:0;flex:1;font:400 28px "Bebas Neue"}.dnav button{width:44px;padding:0}
+.mgroup{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px}
+.mgroup h4{margin:0;font:400 24px "Bebas Neue";display:flex;justify-content:space-between;gap:8px}.mgroup h4 small{font:600 13px Manrope;color:var(--mut)}
+.trow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.trow .tm{font:400 20px "Bebas Neue";white-space:nowrap}.trow .ti{font-size:14px;overflow-wrap:anywhere}.trow .ti small{display:block;color:var(--mut);font-size:12px}
+.trow img{width:64px;height:40px;object-fit:cover;border-radius:6px;display:block}
+.trow .acts{margin:0}.trow .acts button{min-height:32px;font-size:12px;padding:0 10px}
+.teamcard .row2{display:flex;gap:8px}.teamcard .row2 input{flex:1}
+.mem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.mem small{color:var(--mut);display:block;font-size:12px}.mem button{min-height:32px;font-size:12px;padding:0 10px}
+.codebox{display:flex;align-items:center;gap:10px;background:#0f0b0c;border:1px dashed var(--red2);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.codebox b{font:400 30px "Bebas Neue";letter-spacing:.12em;flex:1}
+.chip.t{background:#2a1a3a;color:#e6d7ff}
+</style>
+<nav class="tabs" id="tabs" hidden><button class="on" data-view="me" type="button">Mi agenda</button><button data-view="team" type="button" id="tabteam">Equipo</button></nav>
+<section class="tv" id="teamview" hidden></section>
 
 <style>
 .wrap{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 60px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
@@ -156,7 +186,7 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
 <aside>
   <div class="card">
     <h2>Deudas</h2>
-    <p>Lo que no completaste queda en rojo. Págalo después y ganas el 150 % de su XP.</p>
+    <p>Si no cumples a tiempo pierdes 100 XP y la racha. Si entregas dentro del plazo de gracia (1 hora en las personales, el que ponga el líder en las del equipo) recuperas todo.</p>
     <div id="debts"></div>
   </div>
   <div class="card">
@@ -175,6 +205,7 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
     </div>
     <div id="icsbox" hidden><p style="margin-top:12px">No se pudo descargar aquí. Copia este texto, pégalo en un archivo llamado mision.ics y ábrelo en el iPhone.</p><textarea id="icstxt" readonly></textarea><button id="copy">Copiar</button></div>
   </div>
+  <div class="card teamcard" id="teamcard"><h2>Equipo</h2><p>Inicia sesión para crear o unirte a un equipo.</p></div>
   <div class="card">
     <h2>Cuenta</h2>
     <p id="acct">Sin sesión</p>
@@ -259,6 +290,12 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
   <button class="linkb" id="lforgot" type="button">Olvidé mi contraseña</button>
   <div id="lerr" aria-live="polite"></div></div>
 </div>
+<div class="gate" id="namegate" role="dialog" aria-modal="true" aria-labelledby="ngt">
+  <div class="gbox"><h1 id="ngt">¿Cómo te <span>llamas?</span></h1>
+  <p>Así te verán en tu equipo cuando te asignen tareas.</p>
+  <form id="nform" style="display:grid;gap:10px"><label>Tu nombre<input id="nname" maxlength="40" required autocomplete="name" placeholder="Miguel Márquez"></label>
+  <button class="btn-red" type="submit">Guardar</button></form></div>
+</div>
 <div class="gate" id="setup" role="dialog" aria-modal="true" aria-labelledby="st">
   <div class="gbox"><img src="apple-touch-icon.png" alt=""><h1 id="st">Modo <span>Misión</span></h1>
   <p>Falta conectar Firebase. Pega aquí la configuración de tu proyecto (el bloque firebaseConfig).</p>
@@ -272,7 +309,7 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot,getDoc,updateDoc,deleteField}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 // Pega aquí la configuración de tu proyecto de Firebase (o pégala dentro de la app la primera vez):
 const FIREBASE_CONFIG={apiKey:"AIzaSyAU2-hzQOub3zRsqGkj1_hb0UtWsTz1680",authDomain:"modo-mision-8f39c.firebaseapp.com",projectId:"modo-mision-8f39c",storageBucket:"modo-mision-8f39c.firebasestorage.app",messagingSenderId:"649708781146",appId:"1:649708781146:web:9c0bb8834e00a44501a263"};
 {
@@ -290,6 +327,7 @@ const photoSrc=t=>okData(photos[t.id])?photos[t.id]:(okData(t.photoData)?t.photo
 const fmtD=k=>{const d=pd(k);return`${DIAS[d.getDay()].toLowerCase()} ${d.getDate()} de ${MESES[d.getMonth()]}`};
 const LS='modomision.v1', PER=300;
 let tasks=[], retos=['20 flexiones','Una hora menos de juegos','Madrugar 30 min mañana','Ducha fría','Sin redes hasta la próxima misión','Ordenar el escritorio'];
+let profile=null, team=null, teamTasks=[], teamUnsub=[], view='me';
 let sel=dk(new Date()), fdb=null, auth=null, user=null, unsub=[], audio=null, beepT=null, curAlarm=null, failId=null, rot=0;
 const shown=new Set(), snooze={};
 
@@ -298,20 +336,40 @@ const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({tasks,retos}))}
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)};
 
 const base=()=>'users/'+user.uid,clean=o=>JSON.parse(JSON.stringify(o));
-function put(t){const i=tasks.findIndex(x=>x.id===t.id);if(i<0)tasks.push(t);else tasks[i]=t;saveLocal();render();
+const isLeader=()=>!!(team&&user&&team.members?.[user.uid]?.role==='leader');
+const myTeam=()=>user&&team?teamTasks.filter(t=>t.assignee===user.uid).map(t=>({...t,team:true})):[];
+const all=()=>tasks.concat(myTeam());
+const photoDoc=t=>t.team||t.assignee?doc(fdb,'teams/'+team.id+'/photos/'+t.id):doc(fdb,base()+'/photos/'+t.id);
+const TEAMKEYS=['status','path','hasPhoto','proofAt','ack','late'];
+function putTeam(t){const plain={...t};delete plain.team;const i=teamTasks.findIndex(x=>x.id===t.id);if(i>=0)teamTasks[i]=plain;else teamTasks.push(plain);render();renderTeam();
+  if(!fdb||!team)return;const ref=doc(fdb,'teams/'+team.id+'/tasks/'+t.id);
+  if(isLeader())setDoc(ref,clean(plain)).catch(()=>toast('No se pudo sincronizar'));
+  else{const o={};for(const k of TEAMKEYS)if(plain[k]!==undefined)o[k]=plain[k];updateDoc(ref,o).catch(()=>toast('No se pudo sincronizar'))}}
+function delTeam(id){const t=teamTasks.find(x=>x.id===id);teamTasks=teamTasks.filter(x=>x.id!==id);render();renderTeam();
+  if(fdb&&team&&isLeader()){deleteDoc(doc(fdb,'teams/'+team.id+'/tasks/'+id)).catch(()=>{});if(t?.hasPhoto)deleteDoc(doc(fdb,'teams/'+team.id+'/photos/'+id)).catch(()=>{})}}
+function put(t){if(t.team)return putTeam(t);const i=tasks.findIndex(x=>x.id===t.id);if(i<0)tasks.push(t);else tasks[i]=t;saveLocal();render();
   if(fdb&&user)setDoc(doc(fdb,base()+'/tasks/'+t.id),clean(t)).catch(()=>toast('No se pudo sincronizar'))}
-function del(id){const t=tasks.find(x=>x.id===id);tasks=tasks.filter(t=>t.id!==id);saveLocal();render();
+function del(id){if(teamTasks.some(x=>x.id===id))return delTeam(id);const t=tasks.find(x=>x.id===id);tasks=tasks.filter(t=>t.id!==id);saveLocal();render();
   if(fdb&&user){deleteDoc(doc(fdb,base()+'/tasks/'+id)).catch(()=>{});if(t?.hasPhoto)deleteDoc(doc(fdb,base()+'/photos/'+id)).catch(()=>{})}}
 function putRetos(){saveLocal();renderRetos();if(fdb&&user)setDoc(doc(fdb,base()+'/meta/settings'),{retos}).catch(()=>{})}
 const loading=new Set();
 function needPhotos(list){if(!fdb||!user)return;list.forEach(t=>{if(t.hasPhoto&&!photos[t.id]&&!loading.has(t.id)){loading.add(t.id);
-  getDoc(doc(fdb,base()+'/photos/'+t.id)).then(s=>{const v=s.data()?.data;if(okData(v)){photos[t.id]=v;render()}}).catch(()=>{}).finally(()=>loading.delete(t.id))}})}
+  getDoc(photoDoc(t)).then(s=>{const v=s.data()?.data;if(okData(v)){photos[t.id]=v;render();renderTeam()}}).catch(()=>{}).finally(()=>loading.delete(t.id))}})}
 
-function totals(){let xp=0;for(const t of tasks){if(t.status==='done')xp+=t.xp;if(t.status==='failed'||t.status==='paid')xp-=Math.floor(t.xp/2);if(t.status==='paid')xp+=Math.round(t.xp*1.5)}
+const PEN=100;
+const endTs=t=>{const d=pd(t.date),[h,m]=String(t.end).split(':').map(Number);d.setHours(h,m,0,0);return d.getTime()};
+const graceM=t=>t.assignee?(Number.isFinite(t.grace)?t.grace:60):60;
+const deadline=t=>endTs(t)+graceM(t)*60000;
+function tstate(t,now=Date.now()){if(t.status==='done'||t.status==='paid')return t.status==='done'&&(t.proofAt||0)<=deadline(t)?'ok':'lostdone';
+  if(now>deadline(t))return'debtlost';if(now>endTs(t)||t.status==='failed')return'debt';return'open'}
+const xpOf=t=>{const s=tstate(t);return s==='ok'?t.xp:s==='open'?0:-PEN};
+const hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())+(dk(d)!==dk(new Date())?' del '+d.getDate()+'/'+(d.getMonth()+1):'')};
+const graceTxt=m=>m>=1440&&m%1440===0?(m/1440)+(m===1440?' día':' días'):m>=60?(m/60)+(m===60?' hora':' horas'):m+' min';
+function totals(){let xp=0;for(const t of all())xp+=xpOf(t);
   xp=Math.max(0,xp);let st=0;const d=new Date();
-  for(let i=0;i<400;i++){const k=dk(d),ts=tasks.filter(t=>t.date===k);d.setDate(d.getDate()-1);if(!ts.length)continue;
-    const ok=ts.every(t=>t.status==='done');if(i===0&&!ok){if(ts.some(t=>t.status==='failed'||t.status==='paid'))break;continue}if(!ok)break;st++}
-  return{xp,st,lv:Math.floor(xp/PER)+1,debts:tasks.filter(t=>t.status==='failed')}}
+  for(let i=0;i<400;i++){const k=dk(d),ts=all().filter(t=>t.date===k);d.setDate(d.getDate()-1);if(!ts.length)continue;
+    const ss=ts.map(t=>tstate(t));if(ss.some(x=>x!=='ok'&&x!=='open'))break;if(ss.every(x=>x==='ok'))st++;else if(i>0)break}
+  return{xp,st,lv:Math.floor(xp/PER)+1,debts:all().filter(t=>{const x=tstate(t);return x==='debt'||x==='debtlost'})}}
 
 function floatXp(txt,neg){const f=$('#float');f.textContent=txt;f.style.color=neg?'var(--red)':'#fff';f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
 
@@ -320,31 +378,35 @@ function render(){
   $('#xp').textContent=xp;$('#streak').textContent=st;$('#debtn').textContent=debts.length;$('#lv').textContent=lv;
   $('#lvtxt').textContent='Nivel '+lv;$('#lvnext').textContent=`${xp%PER} / ${PER} XP`;$('#barfill').style.width=(xp%PER)/PER*100+'%';
   const base=pd(sel),today=dk(new Date());let h='';
-  for(let i=-3;i<=3;i++){const d=new Date(base);d.setDate(d.getDate()+i);const k=dk(d),n=tasks.some(t=>t.date===k||t.due===k);
+  for(let i=-3;i<=3;i++){const d=new Date(base);d.setDate(d.getDate()+i);const k=dk(d),n=all().some(t=>t.date===k||t.due===k);
     h+=`<button class="day${k===sel?' sel':''}${k===today?' today':''}" data-d="${k}"><small>${DIAS[d.getDay()]}</small><span class="big">${d.getDate()}</span>${n?'<i></i>':'<span style="height:6px"></span>'}</button>`}
   $('#strip').innerHTML=h;
   $('#daytitle').textContent=sel===today?'Hoy':`${DIAS[base.getDay()]} ${base.getDate()} de ${MESES[base.getMonth()]}`;
-  const day=tasks.filter(t=>t.date===sel).sort((a,b)=>mins(a.start)-mins(b.start));
-  const dn=day.filter(t=>t.status==='done').length,dues=tasks.filter(t=>t.due===sel);needPhotos(day);
+  const day=all().filter(t=>t.date===sel).sort((a,b)=>mins(a.start)-mins(b.start));
+  const dn=day.filter(t=>t.status==='done').length,dues=all().filter(t=>t.due===sel);needPhotos(day);
   $('#daysum').textContent=day.length?`${dn} de ${day.length} completadas · ${day.reduce((a,t)=>a+t.xp,0)} XP en juego`:'';
   const now=new Date(),nm=now.getHours()*60+now.getMinutes();
   $('#list').innerHTML=day.length?day.map(t=>{
     const past=sel<today||(sel===today&&nm>=mins(t.end)),live=sel===today&&nm>=mins(t.start)&&nm<mins(t.end);
-    let chips=`<span class="chip">${t.xp} XP</span>`+(t.due?`<span class="chip o">Entrega: ${esc(fmtD(t.due))}</span>`:''),acts='';
-    if(t.status==='pending'){if(live)chips+='<span class="chip r">En curso</span>';else if(past)chips+='<span class="chip o">¿La hiciste?</span>';
-      acts=`<button class="btn-red" data-a="done" data-id="${t.id}">${past?'La hice':'Completar'}</button><button class="btn-ghost" data-a="fail" data-id="${t.id}">No la hice</button>`}
-    if(t.status==='done')chips+='<span class="chip">Completada</span>';
-    if(t.status==='failed')chips+=`<span class="chip r">Deuda −${Math.floor(t.xp/2)} XP</span>`+(t.reto?`<span>Reto: ${esc(t.reto)}</span>`:'');
-    if(t.status==='paid')chips+='<span class="chip o">Deuda pagada</span>'+(t.reto?`<span>Reto: ${esc(t.reto)}</span>`:'');
-    if(t.status==='failed')acts=`<button class="btn-red" data-a="pay" data-id="${t.id}">Pagar deuda +${Math.round(t.xp*1.5)} XP</button>`+(t.reto?'':`<button class="btn-ghost" data-a="spin" data-id="${t.id}">Girar ruleta</button>`);
-    if(t.status==='done'||t.status==='paid')acts=`<button class="btn-ghost" data-a="edit" data-id="${t.id}">${t.hasPhoto||photoSrc(t)?'Editar prueba':'Añadir foto y archivo'}</button>`;
+    let chips=`<span class="chip">${t.xp} XP</span>`+(t.team?`<span class="chip t">Equipo · de ${esc(t.assignedByName||'tu líder')}</span>`:'')+(t.due?`<span class="chip o">Entrega: ${esc(fmtD(t.due))}</span>`:''),acts='';
+    const S=tstate(t);
+    if(S==='open'){if(live)chips+='<span class="chip r">En curso</span>';
+      acts=`<button class="btn-red" data-a="done" data-id="${t.id}">Completar</button><button class="btn-ghost" data-a="fail" data-id="${t.id}">No la hice</button>`}
+    if(S==='debt'){chips+=`<span class="chip r">Deuda −${PEN} XP</span><span>Recupera todo si entregas antes de las ${esc(hm(deadline(t)))}</span>`;
+      acts=`<button class="btn-red" data-a="done" data-id="${t.id}">Entregar ahora y recuperar</button>`}
+    if(S==='debtlost'){chips+=`<span class="chip r">Deuda −${PEN} XP · plazo vencido</span>`;acts=`<button class="btn-ghost" data-a="done" data-id="${t.id}">Entregar igual</button>`}
+    if((S==='debt'||S==='debtlost')&&!t.team)acts+=t.reto?'':`<button class="btn-ghost" data-a="spin" data-id="${t.id}">Girar ruleta</button>`;
+    if(t.reto)chips+=`<span>Reto: ${esc(t.reto)}</span>`;
+    if(S==='ok')chips+='<span class="chip">Completada</span>';
+    if(S==='lostdone')chips+=`<span class="chip o">Entregada fuera de plazo · −${PEN} XP</span>`;
+    if(S==='ok'||S==='lostdone')acts=`<button class="btn-ghost" data-a="edit" data-id="${t.id}">${t.hasPhoto||photoSrc(t)?'Editar prueba':'Añadir foto y archivo'}</button>`;
     const src=photoSrc(t);
     return`<article class="task ${t.status}${live&&t.status==='pending'?' live':''}">${src?`<button class="cover" data-a="view" data-id="${t.id}" aria-label="Ver foto de la misión"><img src="${src}" alt="" loading="lazy"></button>`:''}<div class="t">${esc(t.start)}<small>${esc(t.end)}</small></div>
       <div><h3>${esc(t.title)}</h3><div class="meta">${chips}</div>${t.path?`<div class="path"><code>${esc(t.path)}</code><button data-a="copy" data-id="${t.id}">Copiar</button></div>`:''}${acts?`<div class="acts">${acts}</div>`:''}</div>
-      <button class="x" data-a="del" data-id="${t.id}" aria-label="Borrar misión">×</button></article>`}).join('')+dues.map(t=>`<article class="task due"><div class="t">Entrega</div><div><h3>${esc(t.title)}</h3><div class="meta"><span class="chip r">Hoy se entrega</span><span>Misión del ${esc(fmtD(t.date))} · ${t.status==='done'||t.status==='paid'?'lista':'pendiente'}</span></div></div></article>`).join('')
+      ${!t.team||isLeader()?`<button class="x" data-a="del" data-id="${t.id}" aria-label="Borrar misión">×</button>`:''}</article>`}).join('')+dues.map(t=>`<article class="task due"><div class="t">Entrega</div><div><h3>${esc(t.title)}</h3><div class="meta"><span class="chip r">Hoy se entrega</span><span>Misión del ${esc(fmtD(t.date))} · ${t.status==='done'||t.status==='paid'?'lista':'pendiente'}</span></div></div></article>`).join('')
     :dues.length?dues.map(t=>`<article class="task due"><div class="t">Entrega</div><div><h3>${esc(t.title)}</h3><div class="meta"><span class="chip r">Hoy se entrega</span><span>Misión del ${esc(fmtD(t.date))} · ${t.status==='done'||t.status==='paid'?'lista':'pendiente'}</span></div></div></article>`).join('')
-    :`<div class="empty"><p>No hay misiones este día. Escríbele al chat de arriba qué tienes que hacer.</p>${sel===today&&!tasks.length?'<button class="btn-ghost" id="demo">Cargar un día de ejemplo</button><div class="sample">Las misiones de ejemplo se pueden borrar con la ×.</div>':''}</div>`;
-  $('#debts').innerHTML=debts.length?debts.sort((a,b)=>a.date<b.date?-1:1).map(t=>`<div class="debt"><div>${esc(t.title)}<small>${esc(t.date)} · ${t.reto?'Reto: '+esc(t.reto):'Sin reto aún'}</small></div><button class="btn-red" data-a="pay" data-id="${t.id}">+${Math.round(t.xp*1.5)}</button></div>`).join(''):'<p style="margin:0">Sin deudas. Así se juega.</p>';
+    :`<div class="empty"><p>No hay misiones este día. Escríbele al chat de arriba qué tienes que hacer.</p>${sel===today&&!all().length?'<button class="btn-ghost" id="demo">Cargar un día de ejemplo</button><div class="sample">Las misiones de ejemplo se pueden borrar con la ×.</div>':''}</div>`;
+  $('#debts').innerHTML=debts.length?debts.sort((a,b)=>deadline(a)-deadline(b)).map(t=>{const S=tstate(t);return`<div class="debt"><div>${esc(t.title)}<small>${esc(fmtD(t.date))}${t.team?' · Equipo':''} · ${S==='debt'?'recupera hasta las '+esc(hm(deadline(t))):'plazo vencido'}${t.reto?' · Reto: '+esc(t.reto):''}</small></div><button class="${S==='debt'?'btn-red':'btn-ghost'}" data-a="done" data-id="${t.id}">${S==='debt'?'Entregar':'Entregar igual'}</button></div>`}).join(''):'<p style="margin:0">Sin deudas. Así se juega.</p>';
   renderRetos();
 }
 function renderRetos(){$('#retos').innerHTML=retos.map((r,i)=>`<span class="chip">${esc(r)}<button data-r="${i}" aria-label="Quitar reto">×</button></span>`).join('')}
@@ -359,10 +421,10 @@ $('#prev').onclick=()=>shift(-7);$('#next').onclick=()=>shift(7);
 document.addEventListener('click',e=>{
   if(e.target.id==='demo'){const d=sel,n=new Date(),h=n.getHours();
     [[h,h+1,'Grabar video para el canal'],[h+1,h+2,'Ir al gym'],[h+3,h+4,'Hacer mercado']].forEach(([a,b,t])=>{if(b<=23)put({id:uid(),date:d,start:pad(a)+':00',end:pad(b)+':00',title:t,xp:xpFor(pad(a)+':00',pad(b)+':00'),status:'pending',ack:false,reto:''})});return}
-  const b=e.target.closest('[data-a]');if(!b)return;const t=tasks.find(x=>x.id===b.dataset.id);if(!t)return;const a=b.dataset.a;
+  const b=e.target.closest('[data-a]');if(!b)return;const t=all().find(x=>x.id===b.dataset.id)||teamTasks.find(x=>x.id===b.dataset.id);if(!t)return;const a=b.dataset.a;
   if(a==='del')return del(t.id);
-  if(a==='done'||a==='pay'||a==='edit')openProof(t,a);
-  if(a==='fail'){put({...t,status:'failed',ack:true});floatXp('−'+Math.floor(t.xp/2)+' XP',1);openWheel(t.id)}
+  if(a==='done'||a==='pay'||a==='edit'||a==='late')openProof(t,a);
+  if(a==='fail'){put({...t,status:'failed',ack:true});floatXp('−'+PEN+' XP',1);toast('Puedes recuperarla si la entregas antes de las '+hm(deadline(t)));if(!t.team)openWheel(t.id)}
   if(a==='view'){$('#lbimg').src=photoSrc(t);$('#lbimg').alt='Prueba: '+t.title;$('#lb').classList.add('on');$('#lbclose').focus()}
   if(a==='copy')navigator.clipboard.writeText(t.path).then(()=>toast('Copiado'),()=>toast('No se pudo copiar'));
   if(a==='spin')openWheel(t.id);
@@ -392,7 +454,7 @@ $('#go').onclick=()=>{const t=curAlarm;closeAlarm();if(t&&!t.test){put({...t,ack
 $('#snz').onclick=()=>{const t=curAlarm;closeAlarm();if(t){snooze[t.id]=Date.now()+5*60000;shown.delete(t.id);toast('Te aviso en 5 minutos')}};
 $('#test').onclick=()=>{unlockAudio();const n=new Date();alarm({id:'test',test:true,title:'Grabar video de prueba',start:pad(n.getHours())+':'+pad(n.getMinutes()),end:pad(Math.min(23,n.getHours()+2))+':00',xp:100})};
 function tick(){const n=new Date(),k=dk(n),m=n.getHours()*60+n.getMinutes();
-  if(!curAlarm)for(const t of tasks){if(t.date!==k||t.status!=='pending'||t.ack||shown.has(t.id)||(snooze[t.id]||0)>Date.now())continue;
+  if(!curAlarm)for(const t of all()){if(t.date!==k||t.status!=='pending'||t.ack||shown.has(t.id)||(snooze[t.id]||0)>Date.now())continue;
     if(m>=mins(t.start)&&m<mins(t.end)){alarm(t);break}}
   if(tick.m!==m){tick.m=m;render()}}
 setInterval(tick,10000);
@@ -400,10 +462,10 @@ setInterval(tick,10000);
 const ics=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
 function buildIcs(){const today=dk(new Date()),lim=new Date();lim.setDate(lim.getDate()+21);const L=dk(lim);
   const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
-  const ev=tasks.filter(t=>t.status==='pending'&&t.date>=today&&t.date<=L).map(t=>{const d=t.date.replace(/-/g,'');
+  const ev=all().filter(t=>t.status==='pending'&&t.date>=today&&t.date<=L).map(t=>{const d=t.date.replace(/-/g,'');
     return['BEGIN:VEVENT',`UID:${t.id}@modomision`,`DTSTAMP:${st}`,`DTSTART:${d}T${t.start.replace(':','')}00`,`DTEND:${d}T${t.end.replace(':','')}00`,`SUMMARY:${ics('Misión: '+t.title)}`,`DESCRIPTION:${ics(t.xp+' XP en juego. Abre Modo Misión para arrancar.')}`,
       'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('En 5 minutos: '+t.title)}`,'TRIGGER:-PT5M','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('¡Ahora! '+t.title)}`,'TRIGGER:PT0S','END:VALARM','END:VEVENT'].join('\r\n')});
-  tasks.filter(t=>t.due&&t.due>=today&&t.status!=='done'&&t.status!=='paid').forEach(t=>{const d=pd(t.due);d.setDate(d.getDate()+1);
+  all().filter(t=>t.due&&t.due>=today&&t.status!=='done'&&t.status!=='paid').forEach(t=>{const d=pd(t.due);d.setDate(d.getDate()+1);
     ev.push(['BEGIN:VEVENT',`UID:${t.id}-entrega@modomision`,`DTSTAMP:${st}`,`DTSTART;VALUE=DATE:${t.due.replace(/-/g,'')}`,`DTEND;VALUE=DATE:${dk(d).replace(/-/g,'')}`,`SUMMARY:${ics('Entrega: '+t.title)}`,
       'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('Mañana se entrega: '+t.title)}`,'TRIGGER:-PT15H','END:VALARM','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${ics('Hoy se entrega: '+t.title)}`,'TRIGGER:PT9H','END:VALARM','END:VEVENT'].join('\r\n'))});
   return{n:ev.length,txt:['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Modo Mision//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH',...ev,'END:VCALENDAR'].join('\r\n')}}
@@ -444,7 +506,20 @@ function localTask(s0){let due=null;const dm=s0.match(/[,.]?\s*(?:y\s+)?(?:se\s+
   return{ok:true,title:title.charAt(0).toUpperCase()+title.slice(1),date,start,end,due}}
 async function handle(text){
   if(chat.step==='due')return handleDue(text);
-  const full=(chat.pending?chat.pending+' ':'')+text,w=say('Pensando…','bot wait');busy=true;let r;
+  if(chat.step==='grace')return handleGrace(text);
+  let full=(chat.pending?chat.pending+' ':'')+text,assignees=null;
+  const ments=[...full.matchAll(/@([\p{L}\p{N}_.-]+)/gu)].map(m=>m[1]);
+  if(ments.length){
+    if(!team)return say('Para asignar tareas con @ primero crea o únete a un equipo en el panel <b>Equipo</b>.');
+    if(!isLeader())return say('Solo el líder del equipo puede asignar tareas a otras personas.');
+    const mem=Object.entries(team.members||{}).map(([uid,m])=>({uid,name:m.name||m.email,first:norm((m.name||m.email).split(/\s+/)[0]),flat:norm(m.name||m.email).replace(/\s+/g,'')}));
+    assignees=[];for(const raw of ments){const k=norm(raw);if(k==='todos'||k==='equipo'){mem.filter(m=>m.uid!==user.uid).forEach(m=>assignees.push(m));continue}
+      const hit=mem.filter(m=>m.first===k||m.flat===k||m.flat.startsWith(k));
+      if(hit.length!==1)return say(hit.length?`Hay varias personas que coinciden con <b>@${esc(raw)}</b>. Usa el nombre completo pegado, por ejemplo @${esc(hit[0].flat)}.`:`No encontré a <b>@${esc(raw)}</b> en tu equipo.`);
+      assignees.push(hit[0])}
+    assignees=[...new Map(assignees.map(a=>[a.uid,a])).values()];if(!assignees.length)return say('Tu equipo aún no tiene otros miembros. Compárteles el código de invitación.');
+    full=full.replace(/@[\p{L}\p{N}_.-]+/gu,' ').replace(/\s+/g,' ').trim()}
+  const w=say('Pensando…','bot wait');busy=true;let r;
   try{r=await ai(`${ctx()}
 Eres el asistente de agenda de una app de tareas. Convierte el mensaje del usuario en UNA misión.
 Reglas: "mañana" sola es el día siguiente, pero "de la mañana" significa AM. Un día de la semana es su próxima fecha de la lista (hoy cuenta si esa hora aún no pasa). Horas en formato 24 h; "tarde" y "noche" son PM. Si solo da la hora de inicio, dura 1 hora. "title": corto, en español, empieza con un verbo en infinitivo y no incluye fecha ni hora. Si el mensaje dice cuándo se entrega, pon esa fecha en "due"; si no, null.
@@ -453,13 +528,13 @@ Si falta el día o la hora, o no es una tarea: {"ok":false,"ask":"una pregunta c
 Mensaje: """${full}"""`)}
   catch(e){if(e?.code==='rate_limited'){w.remove();busy=false;return say('Muchas solicitudes seguidas. Espera un momento y vuelve a intentar.')}r=localTask(full)}
   w.remove();busy=false;
-  if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=full;return say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'))}
+  if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=(assignees?assignees.map(a=>'@'+a.flat).join(' ')+' ':'')+full;return say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'))}
   if(!isT(r.end)||mins(r.end)<=mins(r.start)){const a=Math.min(23*60+59,mins(r.start)+60);r.end=pad(Math.floor(a/60))+':'+pad(a%60)}
-  chat.pending='';const d=chat.draft={title:String(r.title||text).slice(0,80),date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null};
-  if(d.due)return commit();
+  chat.pending='';const d=chat.draft={title:String(r.title||text).slice(0,80),date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null,assignees};
+  if(d.due)return askGrace();
   chat.step='due';const nx=pd(d.date);nx.setDate(nx.getDate()+1);
-  say(`Entendido: <b>${esc(d.title)}</b>, ${esc(fmtD(d.date))} de ${esc(d.start)} a ${esc(d.end)}.<br>¿Qué día se debe entregar?`);
-  setQuick([{l:'Ese mismo día',f:()=>{d.due=d.date;commit()}},{l:'Al día siguiente',f:()=>{d.due=dk(nx);commit()}},{l:'No tiene entrega',f:()=>{d.due=null;commit()}},{l:'Cancelar',f:()=>{chat.step='task';chat.draft=null;say('Listo, no agendé nada.')}}]);
+  say(`Entendido: <b>${esc(d.title)}</b>, ${esc(fmtD(d.date))} de ${esc(d.start)} a ${esc(d.end)}${d.assignees?` para <b>${esc(d.assignees.map(a=>a.name).join(', '))}</b>`:''}.<br>¿Qué día se debe entregar?`);
+  setQuick([{l:'Ese mismo día',f:()=>{d.due=d.date;askGrace()}},{l:'Al día siguiente',f:()=>{d.due=dk(nx);askGrace()}},{l:'No tiene entrega',f:()=>{d.due=null;askGrace()}},{l:'Cancelar',f:()=>{chat.step='task';chat.draft=null;say('Listo, no agendé nada.')}}]);
 }
 async function handleDue(text){const d=chat.draft,w=say('Pensando…','bot wait');busy=true;let r;
   try{r=await ai(`${ctx()}
@@ -467,10 +542,24 @@ Hay una misión "${d.title.replace(/"/g,"'")}" agendada el ${d.date}. El usuario
 Responde SOLO JSON: {"due":"YYYY-MM-DD"} o {"due":null}. Si no se entiende: {"due":"?"}.`)}
   catch(e){r={due:/\b(no|ninguna|sin)\b/.test(norm(text))?null:(localDate(text)||'?')}}
   w.remove();busy=false;
-  if(r&&r.due===null){d.due=null;return commit()}
+  if(r&&r.due===null){d.due=null;return askGrace()}
   if(!isD(r?.due))return say('No entendí la fecha. Dime por ejemplo: <b>el lunes</b>, <b>el 20</b> o <b>no tiene entrega</b>.');
-  d.due=r.due;commit()}
+  d.due=r.due;askGrace()}
+function askGrace(){const d=chat.draft;if(!d.assignees)return commit();chat.step='grace';
+  say(`Si no la entrega a tiempo pierde ${PEN} XP y su racha. ¿Cuánto plazo extra le das para entregarla y recuperarlo todo?`);
+  const g=m=>()=>{d.grace=m;commit()};setQuick([{l:'1 hora',f:g(60)},{l:'3 horas',f:g(180)},{l:'24 horas',f:g(1440)},{l:'Sin plazo extra',f:g(0)}])}
+function handleGrace(text){const t=norm(text);let m=null,x;
+  if(/\b(sin|no|ninguno|cero)\b/.test(t))m=0;else if(/media hora/.test(t))m=30;else if(x=t.match(/(\d+(?:[.,]\d+)?)\s*(min|minutos?)\b/))m=Math.round(parseFloat(x[1].replace(',','.')));
+  else if(x=t.match(/(\d+(?:[.,]\d+)?)\s*(h|horas?)\b/))m=Math.round(parseFloat(x[1].replace(',','.'))*60);else if(x=t.match(/(\d+)\s*dias?\b/))m=+x[1]*1440;else if(/\bun dia\b|\bdia\b/.test(t))m=1440;else if(/\buna hora\b/.test(t))m=60;
+  if(m===null||m<0||m>43200)return say('No entendí el plazo. Dime por ejemplo: <b>2 horas</b>, <b>30 minutos</b>, <b>1 día</b> o <b>sin plazo</b>.');chat.draft.grace=m;commit()}
 function commit(){const d=chat.draft;chat.step='task';chat.draft=null;setQuick([]);
+  if(d.assignees){const ids=[];const me=team.members[user.uid]||{};
+    for(const a of d.assignees){const t={id:'g'+uid(),date:d.date,start:d.start,end:d.end,title:d.title,xp:xpFor(d.start,d.end),status:'pending',ack:false,due:d.due||'',grace:Number.isFinite(d.grace)?d.grace:60,
+      assignee:a.uid,assigneeName:a.name,assignedBy:user.uid,assignedByName:me.name||user.email,createdAt:Date.now()};ids.push(t.id);teamTasks.push(t);
+      setDoc(doc(fdb,'teams/'+team.id+'/tasks/'+t.id),clean(t)).catch(()=>toast('No se pudo asignar'))}
+    sel=d.date;render();renderTeam();
+    const m=say(`Asignada.<div class="conf"><span class="big">${esc(fmtD(d.date))} · ${esc(d.start)}–${esc(d.end)}</span><span>${esc(d.title)}</span><span>Para: ${esc(d.assignees.map(a=>a.name).join(', '))}</span><span>Plazo extra: ${esc(Number.isFinite(d.grace)&&d.grace>0?graceTxt(d.grace):'ninguno')}</span>${d.due?`<span>Entrega: ${esc(fmtD(d.due))}</span>`:''}</div><div class="acts"><button class="btn-ghost" type="button">Deshacer</button></div>`);
+    m.querySelector('.acts button').onclick=e=>{ids.forEach(id=>delTeam(id));e.target.closest('.acts').innerHTML='<span style="color:var(--mut);font-size:13px">Asignación cancelada.</span>'};return}
   const t={id:uid(),date:d.date,start:d.start,end:d.end,title:d.title,xp:xpFor(d.start,d.end),status:'pending',ack:false,reto:'',due:d.due||''};
   sel=t.date;put(t);
   const m=say(`Agendado.<div class="conf"><span class="big">${esc(fmtD(t.date))} · ${esc(t.start)}–${esc(t.end)}</span><span>${esc(t.title)} · ${t.xp} XP</span>${t.due?`<span>Entrega: ${esc(fmtD(t.due))}</span>`:'<span>Sin fecha de entrega</span>'}</div>${t.due&&t.due<t.date?'<div style="margin-top:6px;color:#ff6b78">Ojo: la entrega queda antes del día de la misión.</div>':''}<div class="acts"><button class="btn-ghost" type="button">Deshacer</button></div>`);
@@ -483,31 +572,33 @@ function shrink(file,max){return new Promise((res,rej)=>{const u=URL.createObjec
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res({blob:b,canvas:c}):rej(),'image/jpeg',.82)};
   im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
 function openProof(t,mode){proof={t,mode,blob:null,file:null};const src=photoSrc(t);
-  $('#pt').textContent=mode==='pay'?'Pagar deuda':mode==='edit'?'Prueba de misión':'¿Misión cumplida?';
+  $('#pt').textContent=mode==='pay'?'Pagar deuda':mode==='edit'?'Prueba de misión':mode==='late'?'Entregar tarde':'¿Misión cumplida?';
   $('#psub').textContent=`${t.title}. Toma una foto de lo que hiciste (la pantalla, el cuarto ordenado, el gym…) con tu mano haciendo el pulgar arriba.`;
   $('#pimg').hidden=!src;if(src)$('#pimg').src=src;$('#ph').hidden=!!src;$('#ph').textContent='Toca para tomar o elegir la foto';
   $('#ppath').value=t.path||'';$('#pfile').value='';$('#pok').disabled=!src;
-  $('#pok').textContent=mode==='done'?`Confirmar +${t.xp} XP`:mode==='pay'?`Pagar +${Math.round(t.xp*1.5)} XP`:'Guardar';
+  const PS=tstate(t);$('#pok').textContent=mode==='done'?(PS==='debt'?`Entregar y recuperar +${t.xp+PEN} XP`:PS==='debtlost'?'Entregar (la deuda se mantiene)':`Confirmar +${t.xp} XP`):mode==='pay'?`Pagar +${Math.round(t.xp*1.5)} XP`:mode==='late'?`Confirmar +${Math.round(t.xp/2)} XP`:'Guardar';
   $('#proof').classList.add('on');$('#pfile').focus()}
 $('#pfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f||!proof)return;$('#ph').hidden=false;$('#pimg').hidden=true;$('#ph').textContent='Preparando foto…';
   try{const{blob}=await shrink(f,1600);proof.blob=blob;proof.file=f;$('#pimg').src=URL.createObjectURL(blob);$('#pimg').hidden=false;$('#ph').hidden=true;$('#pok').disabled=false}
   catch(err){$('#ph').textContent='No pude abrir esa imagen. Prueba con una foto JPG o PNG.'}});
 $('#pcancel').onclick=()=>{$('#proof').classList.remove('on');proof=null};
 $('#pok').onclick=async()=>{if(!proof)return;const{t,mode}=proof,b=$('#pok');b.disabled=true;b.textContent='Guardando…';
-  const u={...tasks.find(x=>x.id===t.id)||t,path:$('#ppath').value.trim().slice(0,300),proofAt:Date.now()};
+  const u={...(all().find(x=>x.id===t.id)||t),team:!!t.team||!!t.assignee,path:$('#ppath').value.trim().slice(0,300)};if(mode!=='edit'||!u.proofAt)u.proofAt=Date.now();
   if(proof.file){try{let data='';for(const[mx,q]of[[1100,.75],[800,.7],[560,.65]]){const{canvas}=await shrink(proof.file,mx);data=canvas.toDataURL('image/jpeg',q);if(data.length<850000)break}
       photos[t.id]=data;u.hasPhoto=true;delete u.photo;delete u.photoData;
-      if(fdb&&user)setDoc(doc(fdb,base()+'/photos/'+t.id),{data}).catch(()=>toast('La foto no se pudo subir'));else u.photoData=data}
+      if(fdb&&user)setDoc(photoDoc(t),{data}).catch(()=>toast('La foto no se pudo subir'));else u.photoData=data}
     catch(e2){b.disabled=false;b.textContent='Intentar de nuevo';return toast('No se pudo guardar la foto')}}
-  if(mode==='done'){u.status='done';u.ack=true;floatXp('+'+t.xp+' XP')}
+  if(mode==='done'){const before=tstate(t);u.status='done';u.ack=true;const after=tstate(u);
+    if(after==='ok')floatXp(before==='debt'?'Recuperado +'+(t.xp+PEN)+' XP':'+'+t.xp+' XP');else toast('Entregada fuera de plazo: la deuda se mantiene')}
   if(mode==='pay'){u.status='paid';floatXp('+'+Math.round(t.xp*1.5)+' XP')}
+  if(mode==='late'){u.status='done';u.late=true;floatXp('+'+Math.round(t.xp/2)+' XP')}
   $('#proof').classList.remove('on');proof=null;put(u)};
 $('#fopen').onclick=()=>{$('#fpick').value='';$('#fpick').click()};
 $('#fpick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;$('#ppath').value=f.name;toast('Guardado el nombre del archivo')});
 $('#lbclose').onclick=()=>$('#lb').classList.remove('on');
 $('#lb').addEventListener('click',e=>{if(e.target.id==='lb')$('#lb').classList.remove('on')});
 $('#q').addEventListener('input',()=>{const q=norm($('#q').value.trim());if(!q){$('#qres').innerHTML='';return}
-  const r=tasks.filter(t=>norm((t.title||'')+' '+(t.path||'')).includes(q)).sort((a,b)=>a.date<b.date?1:-1).slice(0,8);
+  const r=all().filter(t=>norm((t.title||'')+' '+(t.path||'')).includes(q)).sort((a,b)=>a.date<b.date?1:-1).slice(0,8);
   $('#qres').innerHTML=r.length?r.map(t=>`<button class="qr" data-go="${t.date}"><b>${esc(fmtD(t.date).replace(/ de .*/,''))}</b><span>${esc(t.title)}</span><small>${t.path?esc(t.path):esc(t.start+'–'+t.end)}</small></button>`).join(''):'<div class="sample">Nada con ese nombre.</div>'});
 $('#qres').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;sel=b.dataset.go;$('#q').value='';$('#qres').innerHTML='';render();$('#daytitle').scrollIntoView({behavior:'smooth',block:'start'})});
 
@@ -520,7 +611,7 @@ $('#lform').addEventListener('submit',async e=>{e.preventDefault();if(!auth)retu
   try{creating?await createUserWithEmailAndPassword(auth,em,pw):await signInWithEmailAndPassword(auth,em,pw)}catch(err){$('#lerr').textContent=AUTHMSG[err.code]||('No se pudo entrar ('+err.code+')')}finally{b.disabled=false}});
 $('#lforgot').onclick=()=>{const em=$('#lemail').value.trim();if(!em)return $('#lerr').textContent='Escribe tu correo arriba y vuelve a tocar aquí.';
   sendPasswordResetEmail(auth,em).then(()=>$('#lerr').textContent='Te envié un correo para cambiar la contraseña.',err=>$('#lerr').textContent=AUTHMSG[err.code]||'No se pudo enviar el correo.')};
-$('#logout').onclick=()=>{if(auth&&user)signOut(auth).then(()=>{tasks=[];saveLocal();render()});else toast('No hay sesión abierta')};
+$('#logout').onclick=()=>{if(auth&&user)signOut(auth).then(()=>{tasks=[];teamTasks=[];team=null;profile=null;saveLocal();render();renderTeam()});else toast('No hay sesión abierta')};
 function parseCfg(txt){const o={};for(const m of txt.matchAll(/(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId|measurementId)\s*["']?\s*:\s*["']([^"']+)["']/g))o[m[1]]=m[2];return o.apiKey&&o.projectId&&o.appId?o:null}
 $('#cfgok').onclick=()=>{const c=parseCfg($('#cfgtxt').value);if(!c)return $('#cfgerr').textContent='No encontré apiKey, projectId y appId. Copia el bloque completo.';
   try{localStorage.setItem('modomision.fb',JSON.stringify(c))}catch(e){}location.reload()};
@@ -529,18 +620,80 @@ function startFirebase(cfg){
   const app=initializeApp(cfg);auth=getAuth(app);
   try{fdb=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fdb=initializeFirestore(app,{})}
   onAuthStateChanged(auth,u=>{unsub.forEach(f=>f());unsub=[];user=u;
-    if(!u){$('#gate').classList.add('on');$('#acct').textContent='Sin sesión';$('#sync').textContent='Sin sesión';return}
+    if(!u){teamUnsub.forEach(f=>f());teamUnsub=[];team=null;teamTasks=[];renderTeam();$('#gate').classList.add('on');$('#acct').textContent='Sin sesión';$('#sync').textContent='Sin sesión';return}
     $('#gate').classList.remove('on');$('#acct').textContent='Conectado como '+u.email;$('#sync').textContent='Conectando…';
     unsub.push(onSnapshot(collection(fdb,base()+'/tasks'),{includeMetadataChanges:true},snap=>{
       tasks=snap.docs.map(d=>({...d.data(),id:d.id}));saveLocal();render();
       $('#sync').textContent=snap.metadata.fromCache?'Sin conexión · se sincroniza al volver':'Sincronizado entre tus dispositivos'},
       err=>{$('#sync').textContent='Error de sincronización';toast(err.code==='permission-denied'?'Revisa las reglas de Firestore':'No se pudo sincronizar')}));
+    unsub.push(onSnapshot(doc(fdb,'profiles/'+u.uid),s=>{const prev=profile?.teamId;profile=s.data()||{};
+      $('#namegate').classList.toggle('on',!profile.name);
+      if((profile.teamId||'')!==(prev||'')||(!team&&profile.teamId))watchTeam(profile.teamId||'');else renderTeam()},()=>{}));
     unsub.push(onSnapshot(doc(fdb,base()+'/meta/settings'),s=>{const r=s.data()?.retos;if(r?.length>=2){retos=[...r];saveLocal();renderRetos()}},()=>{}));
   })}
 let cfg=FIREBASE_CONFIG;try{cfg=cfg||JSON.parse(localStorage.getItem('modomision.fb')||'null')}catch(e){}
 if(cfg){try{startFirebase(cfg)}catch(e){$('#setup').classList.add('on');$('#cfgerr').textContent='La configuración guardada no funcionó. Pégala de nuevo.'}}else $('#setup').classList.add('on');
 
-render();tick();
+function watchTeam(id){teamUnsub.forEach(f=>f());teamUnsub=[];team=null;teamTasks=[];
+  if(!id){renderTeam();render();return}
+  const gone=()=>{team=null;teamTasks=[];if(user)setDoc(doc(fdb,'profiles/'+user.uid),{teamId:''},{merge:true}).catch(()=>{});renderTeam();render()};
+  teamUnsub.push(onSnapshot(doc(fdb,'teams/'+id),s=>{const v=s.data();if(!v||!v.members?.[user.uid])return gone();team={...v,id};renderTeam();render()},e=>{if(e.code==='permission-denied')gone()}));
+  teamUnsub.push(onSnapshot(collection(fdb,'teams/'+id+'/tasks'),s=>{teamTasks=s.docs.map(d=>({...d.data(),id:d.id}));render();renderTeam()},()=>{}))}
+$('#nform').addEventListener('submit',e=>{e.preventDefault();const n=$('#nname').value.trim().slice(0,40);if(!n||!user)return;
+  setDoc(doc(fdb,'profiles/'+user.uid),{name:n,email:user.email},{merge:true}).then(()=>$('#namegate').classList.remove('on'),()=>toast('No se pudo guardar'))});
+const CODEABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',genCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>CODEABC[b%CODEABC.length]).join('');
+async function createTeam(name){const id=doc(collection(fdb,'teams')).id,code=genCode();
+  await setDoc(doc(fdb,'teams/'+id),{name,code,createdAt:Date.now(),members:{[user.uid]:{name:profile?.name||user.email,email:user.email,role:'leader'}}});
+  await setDoc(doc(fdb,'invites/'+code),{teamId:id,teamName:name});
+  await setDoc(doc(fdb,'profiles/'+user.uid),{teamId:id},{merge:true})}
+async function joinTeam(code){const s=await getDoc(doc(fdb,'invites/'+code));const v=s.data();if(!v?.teamId)throw new Error('nocode');
+  await updateDoc(doc(fdb,'teams/'+v.teamId),{['members.'+user.uid]:{name:profile?.name||user.email,email:user.email,role:'member'}});
+  await setDoc(doc(fdb,'profiles/'+user.uid),{teamId:v.teamId},{merge:true})}
+function stats(uid2){const ts=teamTasks.filter(t=>t.assignee===uid2),late=ts.filter(t=>{const x=tstate(t);return x==='debt'||x==='debtlost'});
+  return{xp:ts.reduce((a,t)=>a+xpOf(t),0),done:ts.filter(t=>tstate(t)==='ok').length,pend:ts.filter(t=>tstate(t)==='open').length,late}}
+let tsel=dk(new Date());
+function renderTeam(){
+  const card=$('#teamcard');$('#tabs').hidden=!team;if(!team&&view==='team')setView('me');
+  if(!user){card.innerHTML='<h2>Equipo</h2><p>Inicia sesión para crear o unirte a un equipo.</p>';return}
+  if(!team){card.innerHTML=`<h2>Equipo</h2><p>Crea un equipo para asignar tareas a tu grupo, o únete con el código que te dio tu líder.</p>
+    <form class="row2" id="tcreate"><input id="tname" maxlength="40" placeholder="Nombre del equipo, ej: Audiovisual" aria-label="Nombre del equipo"><button class="btn-red" type="submit">Crear</button></form>
+    <form class="row2" id="tjoin" style="margin-top:8px"><input id="tcode" maxlength="6" placeholder="Código, ej: K7Q2MX" aria-label="Código de invitación" style="text-transform:uppercase"><button type="submit">Unirme</button></form>`;
+    $('#tcreate').onsubmit=e=>{e.preventDefault();const n=$('#tname').value.trim();if(!n)return;createTeam(n).then(()=>toast('Equipo creado'),()=>toast('No se pudo crear el equipo'))};
+    $('#tjoin').onsubmit=e=>{e.preventDefault();const c=$('#tcode').value.trim().toUpperCase();if(c.length!==6)return toast('El código tiene 6 caracteres');joinTeam(c).then(()=>toast('Te uniste al equipo'),err=>toast(err.message==='nocode'?'Ese código no existe':'No se pudo unir'))};
+    return}
+  const L=isLeader(),mem=Object.entries(team.members||{}).sort((a,b)=>(a[1].role==='leader'?-1:1)-(b[1].role==='leader'?-1:1));
+  card.innerHTML=`<h2>${esc(team.name)}</h2><p>${L?'Eres líder. Asigna tareas en el chat con @nombre o @todos.':'Eres miembro. Tus tareas del equipo aparecen en tu agenda.'}</p>
+    ${L?`<div class="codebox"><span style="font-size:12px;color:var(--mut)">Código</span><b>${esc(team.code)}</b><button type="button" id="tcopy">Copiar</button></div>`:''}
+    ${mem.map(([id,m])=>`<div class="mem"><div>${esc(m.name||m.email)}<small>${m.role==='leader'?'Líder':'Miembro'} · ${esc(m.email||'')}</small></div>${L&&id!==user.uid?`<div><button type="button" data-lead="${esc(id)}">${m.role==='leader'?'Quitar líder':'Hacer líder'}</button> <button type="button" data-kick="${esc(id)}">Sacar</button></div>`:''}</div>`).join('')}
+    <button class="btn-ghost" type="button" id="tleave" style="margin-top:10px">Salir del equipo</button>`;
+  $('#tcopy')&&($('#tcopy').onclick=()=>navigator.clipboard.writeText(team.code).then(()=>toast('Código copiado'),()=>toast(team.code)));
+  card.querySelectorAll('[data-lead]').forEach(b=>b.onclick=()=>{const id=b.dataset.lead,r=team.members[id]?.role==='leader'?'member':'leader';updateDoc(doc(fdb,'teams/'+team.id),{['members.'+id+'.role']:r}).catch(()=>toast('No se pudo cambiar'))});
+  card.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='¿Seguro?';return}
+    updateDoc(doc(fdb,'teams/'+team.id),{['members.'+b.dataset.kick]:deleteField()}).then(()=>toast('Miembro retirado'),()=>toast('No se pudo'))});
+  $('#tleave').onclick=e=>{const leaders=mem.filter(([,m])=>m.role==='leader').length;if(L&&leaders<2&&mem.length>1)return toast('Haz líder a otra persona antes de salir');
+    if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Toca de nuevo para salir';return}
+    updateDoc(doc(fdb,'teams/'+team.id),{['members.'+user.uid]:deleteField()}).catch(()=>{}).finally(()=>setDoc(doc(fdb,'profiles/'+user.uid),{teamId:''},{merge:true}))};
+  if(view!=='team')return;
+  const tv=$('#teamview'),d=pd(tsel),today=dk(new Date()),rank=mem.map(([id,m])=>({id,m,...stats(id)})).sort((a,b)=>b.xp-a.xp);
+  const day=teamTasks.filter(t=>t.date===tsel).sort((a,b)=>mins(a.start)-mins(b.start)),groups={};day.forEach(t=>(groups[t.assignee]=groups[t.assignee]||[]).push(t));
+  const lateAll=rank.flatMap(r=>r.late.map(t=>({...t,who:r.m.name})));
+  const row=t=>{const src=okData(photos[t.id])?photos[t.id]:'';const S=tstate(t),st=S==='ok'?'<span class="chip">Hecha</span>':S==='lostdone'?'<span class="chip o">Fuera de plazo</span>':S==='debt'?`<span class="chip r">Deuda · recupera hasta ${esc(hm(deadline(t)))}</span>`:S==='debtlost'?'<span class="chip r">Deuda</span>':'<span class="chip o">Pendiente</span>';
+    return`<div class="trow"><span class="tm">${esc(t.start)}</span><div class="ti">${esc(t.title)} ${st}<small>${t.due?'Entrega '+esc(fmtD(t.due))+' · ':''}${t.path?esc(t.path):''}</small></div><div style="display:flex;gap:6px;align-items:center">${src?`<button class="cover" style="width:64px;aspect-ratio:auto;margin:0" data-a="view" data-id="${t.id}" aria-label="Ver foto"><img src="${src}" alt=""></button>`:''}${L?`<div class="acts"><button class="btn-ghost" data-a="del" data-id="${t.id}">Borrar</button></div>`:''}</div></div>`};
+  needPhotos(day.filter(t=>t.hasPhoto).map(t=>({...t,team:true})));
+  tv.innerHTML=`<div class="tv-head"><h2>${esc(team.name)}</h2><span>${mem.length} ${mem.length===1?'persona':'personas'}${L?' · código '+esc(team.code):''}</span></div>
+  <div class="tv-grid"><div style="display:grid;gap:14px"><h3 style="margin:0;font:400 28px 'Bebas Neue'">Ranking del equipo</h3><div class="rank">${rank.map((r,i)=>`<div class="rk"><b>${i+1}</b><div>${esc(r.m.name||r.m.email)}<small>${r.done} hechas · ${r.pend} pendientes${r.late.length?` · <span style="color:#ff6b78">${r.late.length} ${r.late.length===1?'deuda':'deudas'}</span>`:''}</small></div><span class="big">${r.xp} XP</span></div>`).join('')}</div>
+    ${L&&lateAll.length?`<h3 style="margin:8px 0 0;font:400 28px 'Bebas Neue';color:var(--red)">Deudas del equipo</h3><div class="mgroup">${lateAll.map(t=>`<div class="trow"><span class="tm">${esc(fmtD(t.date).split(' ').slice(0,2).join(' '))}</span><div class="ti">${esc(t.title)}<small>${esc(t.who)} · ${tstate(t)==='debt'?'recupera hasta las '+esc(hm(deadline(t))):'plazo vencido'}</small></div><span></span></div>`).join('')}</div>`:''}</div>
+  <div style="display:grid;gap:14px"><div class="dnav"><button class="btn-ghost" type="button" id="tprev" aria-label="Día anterior">‹</button><h3>${tsel===today?'Hoy':esc(fmtD(tsel))}</h3><button class="btn-ghost" type="button" id="tnext" aria-label="Día siguiente">›</button></div>
+    ${Object.keys(groups).length?Object.entries(groups).map(([id,ts])=>`<div class="mgroup"><h4>${esc(team.members[id]?.name||ts[0].assigneeName||'Sin nombre')}<small>${ts.filter(t=>t.status==='done').length}/${ts.length} hechas</small></h4>${ts.map(row).join('')}</div>`).join(''):`<div class="empty"><p>No hay tareas del equipo este día.${L?' Asígnalas desde el chat de Mi agenda con @nombre.':''}</p></div>`}</div></div>`;
+  $('#tprev').onclick=()=>{const x=pd(tsel);x.setDate(x.getDate()-1);tsel=dk(x);renderTeam()};$('#tnext').onclick=()=>{const x=pd(tsel);x.setDate(x.getDate()+1);tsel=dk(x);renderTeam()}}
+function setView(v){view=v;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  document.querySelector('main.wrap').hidden=v==='team';$('#teamview').hidden=v!=='team';if(v==='team')renderTeam()}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)});
+$('#teamview').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();const t=teamTasks.find(x=>x.id===b.dataset.id);if(!t)return;
+  if(b.dataset.a==='view'){$('#lbimg').src=photos[t.id]||'';$('#lb').classList.add('on')}
+  if(b.dataset.a==='del'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='¿Seguro?';return}delTeam(t.id)}},true);
+
+render();tick();renderTeam();
 }
 </script>
 </body>
