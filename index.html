@@ -22,6 +22,7 @@
 :root{color-scheme:dark;--bg:#0b0909;--pan:#151012;--pan2:#1d1517;--line:#2d2124;--ink:#f4eeec;--mut:#a3979a;--red:#e3192b;--red2:#7c0b16;--ok:#f4eeec}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+.grecaptcha-badge{visibility:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;letter-spacing:.02em;line-height:1.05;margin:0}
 button,input{font:inherit;color:inherit}
@@ -211,6 +212,7 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
     <h2>Cuenta</h2>
     <p id="acct">Sin sesión</p>
     <button class="btn-ghost" id="logout">Cerrar sesión</button>
+    <p style="font-size:12px;margin:10px 0 0">Protegido por reCAPTCHA de Google: <a href="https://policies.google.com/privacy" style="color:var(--mut)">Privacidad</a> · <a href="https://policies.google.com/terms" style="color:var(--mut)">Términos</a></p>
   </div>
 </aside>
 </main>
@@ -310,6 +312,7 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
 import{getAI,getGenerativeModel,GoogleAIBackend}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-ai.js';
+import{initializeAppCheck,ReCaptchaEnterpriseProvider}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-app-check.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js';
 import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot,getDoc,updateDoc,deleteField}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js';
 // Pega aquí la configuración de tu proyecto de Firebase (o pégala dentro de la app la primera vez):
@@ -536,10 +539,10 @@ function localTask(s0){let due=null;const full=s0,dm=s0.match(/[,.]?\s*(?:y\s+)?
   if(!date)return{ok:false,ask:'¿Qué día la vas a hacer? Por ejemplo: hoy, mañana o el viernes.',title,date,start,end,due};
   if(!start||!isT(start))return{ok:false,ask:'¿A qué hora? Por ejemplo: de 9 a 10 de la mañana.',title,date,start,end,due};
   return{ok:true,title,date,start,end,due}}
-function localMerge(prev,text){if(!prev)return localTask(text);const n=localTask(text),o={...prev};
+function localMerge(prev,text){if(!prev)return{...localTask(text),local:true};const n=localTask(text),o={...prev};
   if(!o.date&&n.date)o.date=n.date;if((!o.start||!isT(o.start))&&n.start&&isT(n.start)){o.start=n.start;o.end=n.end}if(!o.due&&n.due)o.due=n.due;
   if(!o.date)return{...o,ok:false,ask:'Me falta el día en que la vas a hacer (no la entrega). Dime por ejemplo: hoy, mañana o el viernes.'};
-  if(!o.start||!isT(o.start))return{...o,ok:false,ask:'¿A qué hora la vas a hacer? Por ejemplo: de 9 a 10 de la mañana.'};return{...o,ok:true}}
+  if(!o.start||!isT(o.start))return{...o,ok:false,ask:'¿A qué hora la vas a hacer? Por ejemplo: de 9 a 10 de la mañana.'};return{...o,ok:true,local:true}}
 async function handle(text){
   if(chat.step==='due')return handleDue(text);
   if(chat.step==='grace')return handleGrace(text);
@@ -564,10 +567,14 @@ Responde SOLO JSON así: {"ok":true,"title":"Editar video de TikTok","date":"YYY
 Si falta el día de hacerla o la hora, o no es una tarea: {"ok":false,"ask":"una pregunta corta en español"}.
 Mensaje: """${full}"""`)}
   catch(e){r=localMerge(chat.partial,chat.partial?text.replace(/@[\p{L}\p{N}_.-]+/gu,' '):full)}
+  if(r&&r.ok&&!r.local){const L=localTask(full),N=norm(full);
+    if(L.start&&isT(L.start)&&L.end&&isT(L.end)&&(r.start!==L.start||r.end!==L.end)){r.start=L.start;r.end=L.end}
+    const hasDate=/\b(hoy|manana|pasado|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semana|finde|fin de semana|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b|\b(el|dia)\s+\d{1,2}\b|\d{1,2}\/\d{1,2}/.test(N);
+    if(!hasDate&&!L.date&&!chat.partial)r={ok:false,ask:'¿Qué día la vas a hacer? Por ejemplo: hoy, mañana o el viernes.',title:r.title,start:r.start,end:r.end,due:r.due||null}}
   w.remove();busy=false;
   if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=(assignees?assignees.map(a=>'@'+a.flat).join(' ')+' ':'')+full;if(r&&'title' in r)chat.partial={...r,assignees};say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'));return setQuick([{l:'Empezar de nuevo',f:()=>{chat.pending='';chat.partial=null;say('Listo. Cuéntame la misión completa, por ejemplo: <b>grabar video el lunes de 11 a 3</b>.')}}])}
   if(!isT(r.end)||mins(r.end)<=mins(r.start)){const a=Math.min(23*60+59,mins(r.start)+60);r.end=pad(Math.floor(a/60))+':'+pad(a%60)}
-  if(!assignees&&chat.partial?.assignees)assignees=chat.partial.assignees;chat.pending='';chat.partial=null;const d=chat.draft={title:String(r.title||text).slice(0,80),date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null,assignees};
+  if(!assignees&&chat.partial?.assignees)assignees=chat.partial.assignees;chat.pending='';chat.partial=null;const tt=String(r.title||text).trim(),d=chat.draft={title:tt.length>120?tt.slice(0,tt.lastIndexOf(' ',117)>40?tt.lastIndexOf(' ',117):117)+'…':tt,date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null,assignees};
   if(d.due)return askGrace();
   chat.step='due';const nx=pd(d.date);nx.setDate(nx.getDate()+1);
   say(`Entendido: <b>${esc(d.title)}</b>, ${esc(fmtD(d.date))} de ${esc(d.start)} a ${esc(d.end)}${d.assignees?` para <b>${esc(d.assignees.map(a=>a.name).join(', '))}</b>`:''}.<br>¿Qué día se debe entregar?`);
@@ -654,7 +661,8 @@ $('#cfgok').onclick=()=>{const c=parseCfg($('#cfgtxt').value);if(!c)return $('#c
   try{localStorage.setItem('modomision.fb',JSON.stringify(c))}catch(e){}location.reload()};
 $('#cfgskip').onclick=()=>{$('#setup').classList.remove('on');$('#sync').textContent='Solo en este dispositivo'};
 function startFirebase(cfg){
-  const app=initializeApp(cfg);auth=getAuth(app);try{aiInst=getAI(app,{backend:new GoogleAIBackend()})}catch(e){aiInst=null}
+  const app=initializeApp(cfg);auth=getAuth(app);
+  if(location.protocol==='https:')try{initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider('6LfCMUcuAAAAAMvtInVkf1V-veDXcDB8tMsHi0Fy'),isTokenAutoRefreshEnabled:true})}catch(e){}try{aiInst=getAI(app,{backend:new GoogleAIBackend()})}catch(e){aiInst=null}
   try{fdb=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fdb=initializeFirestore(app,{})}
   onAuthStateChanged(auth,u=>{unsub.forEach(f=>f());unsub=[];user=u;
     if(!u){teamUnsub.forEach(f=>f());teamUnsub=[];team=null;teamTasks=[];renderTeam();$('#gate').classList.add('on');$('#acct').textContent='Sin sesión';$('#sync').textContent='Sin sesión';return}
