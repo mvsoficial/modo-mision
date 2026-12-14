@@ -505,13 +505,23 @@ function localDate(s){const t=norm(s),n=new Date();let d=null;
     if(i>=0){d=new Date(n);d.setDate(n.getDate()+(i-n.getDay()+7)%7)}
     else{const m=t.match(/\b(?:el|dia)\s+(\d{1,2})\b/);if(m&&+m[1]<=31){d=new Date(n.getFullYear(),n.getMonth(),+m[1]);if(d<new Date(n.getFullYear(),n.getMonth(),n.getDate()))d.setMonth(d.getMonth()+1)}}}
   return d?dk(d):null}
-function localTask(s0){let due=null;const dm=s0.match(/[,.]?\s*(?:y\s+)?(?:se\s+)?(?:entrega|entregar|entregarlo|entregarla|para entregar)\b(.*)$/i);if(dm){due=localDate(dm[1]);s0=s0.slice(0,dm.index)}
-  const s=s0,t=norm(s),date=localDate(s),pm=/(tarde|noche|\d\s*p\.?\s*m\b|\bpm\b)/.test(t),fix=h=>pm&&h<12?h+12:h;let start,end,m;
-  if(m=t.match(/(?:de|desde)\s+(?:las\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:am|pm)?\s*(?:a|hasta)\s+(?:las\s+)?(\d{1,2})(?::(\d{2}))?/)){let a=fix(+m[1]),b=fix(+m[3]);if(b<=a&&b+12<24)b+=12;start=pad(a)+':'+(m[2]||'00');end=pad(b)+':'+(m[4]||'00')}
-  else if(m=t.match(/(?:a las|a la)\s+(\d{1,2})(?::(\d{2}))?/)||t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(?:am|pm|a\.m|p\.m)\b/)){const a=fix(+m[1]);start=pad(a)+':'+(m[2]||'00');end=pad(Math.min(23,a+1))+':'+(m[2]||'00')}
+function localTask(s0){let due=null;const full=s0,dm=s0.match(/[,.]?\s*(?:y\s+)?(?:se\s+)?(?:entrega|entregar|entregarlo|entregarla|para entregar)\b(.*)$/i);
+  if(dm){due=localDate(dm[1].replace(/\b(de|desde|a las|a la)\s+\d.*$/i,''));s0=s0.slice(0,dm.index)}
+  const s=s0,T=norm(full),date=localDate(s)||(dm?null:localDate(full));
+  const PM=/(tarde|noche)/.test(T),AM=/(de la manana|por la manana|madrugada)/.test(T);
+  const cv=(h,suf)=>{suf=(suf||'').replace(/\./g,'');if(suf==='pm'&&h<12)return h+12;if(suf==='am'&&h===12)return 0;return h};
+  let start,end,m;const SUF='\\s*(a\\.?\\s*m\\.?|p\\.?\\s*m\\.?)?';
+  if(m=T.match(new RegExp('(?:de|desde|entre)\\s+(?:las\\s+|la\\s+)?(\\d{1,2})(?::(\\d{2}))?'+SUF+'\\s*(?:a|hasta|y)\\s+(?:las\\s+|la\\s+)?(\\d{1,2})(?::(\\d{2}))?'+SUF+'(?![\\d:])'))){
+    const s1=(m[3]||'').replace(/[\s.]/g,''),s2=(m[6]||'').replace(/[\s.]/g,'');let a=cv(+m[1],s1),b=cv(+m[4],s2);
+    if(!s2&&PM&&b<12)b+=12;if(!s1&&s2==='pm'&&a<12&&a+12<=b)a+=12;else if(!s1&&PM&&a<12&&a+12<=b)a+=12;
+    if(!s1&&!s2&&!AM&&!PM&&a>=1&&a<=6){a+=12;if(b<=12)b+=12}
+    if(b<=a){if(AM||s1==='am'&&s2==='am'){const x=a;a=b;b=x}else if(!s2&&b+12<24)b+=12}
+    if(a<24&&b<24&&b>a){start=pad(a)+':'+(m[2]||'00');end=pad(b)+':'+(m[5]||'00')}}
+  else if(m=T.match(new RegExp('(?:a las|a la)\\s+(\\d{1,2})(?::(\\d{2}))?'+SUF))||T.match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)(?![a-z])/)){
+    let a=cv(+m[1],(m[3]||'').replace(/[\s.]/g,''));if(!m[3]&&PM&&a<12)a+=12;if(!m[3]&&!PM&&!AM&&a>=1&&a<=6)a+=12;if(a<24){start=pad(a)+':'+(m[2]||'00');end=pad(Math.min(23,a+1))+':'+(m[2]||'00')}}
   if(!date)return{ok:false,ask:'¿Para qué día es?'};if(!start||!isT(start))return{ok:false,ask:'¿A qué hora? Por ejemplo: de 9 a 10 de la mañana.'};
-  let title=s.replace(/\s*\b(para\s+)?(el\s+)?(hoy|mañana|manana|pasado mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)\b.*$/i,'').replace(/\s*\b(de|desde|a las)\s+\d.*$/i,'').trim()||s;
-  title=title.replace(/\s*\b(a las|a la)\s+\d.*$/i,'').replace(/\s*\b\d{1,2}(:\d{2})?\s*(am|pm)\b.*$/i,'').trim()||s;
+  let title=s.replace(/\s*\b(para\s+)?(el\s+)?(hoy|mañana|manana|pasado mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)\b.*$/i,'').replace(/\s*\b(de|desde|entre|a las|a la)\s+\d.*$/i,'').trim()||s;
+  title=title.replace(/\s*\b\d{1,2}(:\d{2})?\s*(am|pm)\b.*$/i,'').replace(/[\s,.]+$/,'').trim()||s;
   return{ok:true,title:title.charAt(0).toUpperCase()+title.slice(1),date,start,end,due}}
 async function handle(text){
   if(chat.step==='due')return handleDue(text);
@@ -537,7 +547,7 @@ Si falta el día o la hora, o no es una tarea: {"ok":false,"ask":"una pregunta c
 Mensaje: """${full}"""`)}
   catch(e){if(e?.code==='rate_limited'){w.remove();busy=false;return say('Muchas solicitudes seguidas. Espera un momento y vuelve a intentar.')}r=localTask(full)}
   w.remove();busy=false;
-  if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=(assignees?assignees.map(a=>'@'+a.flat).join(' ')+' ':'')+full;return say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'))}
+  if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=(assignees?assignees.map(a=>'@'+a.flat).join(' ')+' ':'')+full;say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'));return setQuick([{l:'Empezar de nuevo',f:()=>{chat.pending='';say('Listo. Cuéntame la misión completa, por ejemplo: <b>grabar video el lunes de 11 a 3</b>.')}}])}
   if(!isT(r.end)||mins(r.end)<=mins(r.start)){const a=Math.min(23*60+59,mins(r.start)+60);r.end=pad(Math.floor(a/60))+':'+pad(a%60)}
   chat.pending='';const d=chat.draft={title:String(r.title||text).slice(0,80),date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null,assignees};
   if(d.due)return askGrace();
