@@ -308,9 +308,10 @@ textarea{width:100%;min-height:120px;background:#0f0b0c;color:var(--mut);border:
 <div id="toast"></div>
 
 <script type="module">
-import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot,getDoc,updateDoc,deleteField}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{initializeApp}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
+import{getAI,getGenerativeModel,GoogleAIBackend}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-ai.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js';
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot,getDoc,updateDoc,deleteField}from'https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js';
 // Pega aquí la configuración de tu proyecto de Firebase (o pégala dentro de la app la primera vez):
 const FIREBASE_CONFIG={apiKey:"AIzaSyAU2-hzQOub3zRsqGkj1_hb0UtWsTz1680",authDomain:"modo-mision-8f39c.firebaseapp.com",projectId:"modo-mision-8f39c",storageBucket:"modo-mision-8f39c.firebasestorage.app",messagingSenderId:"649708781146",appId:"1:649708781146:web:9c0bb8834e00a44501a263"};
 {
@@ -495,7 +496,17 @@ const isD=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||''),isT=s=>/^\d{2}:\d{2}$/.test(s||''
 const WDN=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function ctx(){const n=new Date(),l=[];for(let i=0;i<15;i++){const d=new Date(n);d.setDate(n.getDate()+i);l.push(`${WDN[d.getDay()]} ${dk(d)}`)}
   return`Hoy es ${l[0]} y son las ${pad(n.getHours())}:${pad(n.getMinutes())}. Próximos días: ${l.join(', ')}.`}
-const ai=()=>Promise.reject({code:'local'});
+let aiInst=null,aiModels=['gemini-flash-lite-latest','gemini-flash-latest','gemini-3-flash-preview'],aiOff=false;
+async function ai(prompt){if(!aiInst||aiOff)throw{code:'local'};
+  while(aiModels.length){const name=aiModels[0];
+    try{const gm=getGenerativeModel(aiInst,{model:name,generationConfig:{responseMimeType:'application/json',temperature:0}});
+      const res=await Promise.race([gm.generateContent(prompt),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),15000))]);
+      const txt=res.response.text(),m=txt.match(/[\[{][\s\S]*[\]}]/);return JSON.parse(m?m[0]:txt)}
+    catch(e){const msg=String(e?.message||e);
+      if(/not found|404|not supported|unsupported model|is not found/i.test(msg)){aiModels.shift();continue}
+      if(/403|permission|PERMISSION_DENIED|API has not been used|disabled|SERVICE_DISABLED/i.test(msg))aiOff=true;
+      throw{code:'local'}}}
+  aiOff=true;throw{code:'local'}}
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function localDate(s){const t=norm(s),n=new Date();let d=null;
   if(/pasado manana/.test(t)){d=new Date(n);d.setDate(n.getDate()+2)}
@@ -519,10 +530,16 @@ function localTask(s0){let due=null;const full=s0,dm=s0.match(/[,.]?\s*(?:y\s+)?
     if(a<24&&b<24&&b>a){start=pad(a)+':'+(m[2]||'00');end=pad(b)+':'+(m[5]||'00')}}
   else if(m=T.match(new RegExp('(?:a las|a la)\\s+(\\d{1,2})(?::(\\d{2}))?'+SUF))||T.match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)(?![a-z])/)){
     let a=cv(+m[1],(m[3]||'').replace(/[\s.]/g,''));if(!m[3]&&PM&&a<12)a+=12;if(!m[3]&&!PM&&!AM&&a>=1&&a<=6)a+=12;if(a<24){start=pad(a)+':'+(m[2]||'00');end=pad(Math.min(23,a+1))+':'+(m[2]||'00')}}
-  if(!date)return{ok:false,ask:'¿Para qué día es?'};if(!start||!isT(start))return{ok:false,ask:'¿A qué hora? Por ejemplo: de 9 a 10 de la mañana.'};
   let title=s.replace(/\s*\b(para\s+)?(el\s+)?(hoy|mañana|manana|pasado mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)\b.*$/i,'').replace(/\s*\b(de|desde|entre|a las|a la)\s+\d.*$/i,'').trim()||s;
   title=title.replace(/\s*\b\d{1,2}(:\d{2})?\s*(am|pm)\b.*$/i,'').replace(/[\s,.]+$/,'').trim()||s;
-  return{ok:true,title:title.charAt(0).toUpperCase()+title.slice(1),date,start,end,due}}
+  title=title.charAt(0).toUpperCase()+title.slice(1);
+  if(!date)return{ok:false,ask:'¿Qué día la vas a hacer? Por ejemplo: hoy, mañana o el viernes.',title,date,start,end,due};
+  if(!start||!isT(start))return{ok:false,ask:'¿A qué hora? Por ejemplo: de 9 a 10 de la mañana.',title,date,start,end,due};
+  return{ok:true,title,date,start,end,due}}
+function localMerge(prev,text){if(!prev)return localTask(text);const n=localTask(text),o={...prev};
+  if(!o.date&&n.date)o.date=n.date;if((!o.start||!isT(o.start))&&n.start&&isT(n.start)){o.start=n.start;o.end=n.end}if(!o.due&&n.due)o.due=n.due;
+  if(!o.date)return{...o,ok:false,ask:'Me falta el día en que la vas a hacer (no la entrega). Dime por ejemplo: hoy, mañana o el viernes.'};
+  if(!o.start||!isT(o.start))return{...o,ok:false,ask:'¿A qué hora la vas a hacer? Por ejemplo: de 9 a 10 de la mañana.'};return{...o,ok:true}}
 async function handle(text){
   if(chat.step==='due')return handleDue(text);
   if(chat.step==='grace')return handleGrace(text);
@@ -543,13 +560,14 @@ async function handle(text){
 Eres el asistente de agenda de una app de tareas. Convierte el mensaje del usuario en UNA misión.
 Reglas: "mañana" sola es el día siguiente, pero "de la mañana" significa AM. Un día de la semana es su próxima fecha de la lista (hoy cuenta si esa hora aún no pasa). Horas en formato 24 h; "tarde" y "noche" son PM. Si solo da la hora de inicio, dura 1 hora. "title": corto, en español, empieza con un verbo en infinitivo y no incluye fecha ni hora. Si el mensaje dice cuándo se entrega, pon esa fecha en "due"; si no, null.
 Responde SOLO JSON así: {"ok":true,"title":"Editar video de TikTok","date":"YYYY-MM-DD","start":"09:00","end":"10:00","due":null}
-Si falta el día o la hora, o no es una tarea: {"ok":false,"ask":"una pregunta corta en español"}.
+"date" es el día en que la persona HARÁ la tarea; "due" es la fecha de entrega (puede ser distinta). Si el usuario responde a una pregunta anterior, combina todo el texto. Si dice que no tiene entrega, "due" es null.
+Si falta el día de hacerla o la hora, o no es una tarea: {"ok":false,"ask":"una pregunta corta en español"}.
 Mensaje: """${full}"""`)}
-  catch(e){if(e?.code==='rate_limited'){w.remove();busy=false;return say('Muchas solicitudes seguidas. Espera un momento y vuelve a intentar.')}r=localTask(full)}
+  catch(e){r=localMerge(chat.partial,chat.partial?text.replace(/@[\p{L}\p{N}_.-]+/gu,' '):full)}
   w.remove();busy=false;
-  if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=(assignees?assignees.map(a=>'@'+a.flat).join(' ')+' ':'')+full;say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'));return setQuick([{l:'Empezar de nuevo',f:()=>{chat.pending='';say('Listo. Cuéntame la misión completa, por ejemplo: <b>grabar video el lunes de 11 a 3</b>.')}}])}
+  if(!r||!r.ok||!isD(r.date)||!isT(r.start)){chat.pending=(assignees?assignees.map(a=>'@'+a.flat).join(' ')+' ':'')+full;if(r&&'title' in r)chat.partial={...r,assignees};say(esc(r?.ask||'No te entendí bien. ¿Qué día y a qué hora?'));return setQuick([{l:'Empezar de nuevo',f:()=>{chat.pending='';chat.partial=null;say('Listo. Cuéntame la misión completa, por ejemplo: <b>grabar video el lunes de 11 a 3</b>.')}}])}
   if(!isT(r.end)||mins(r.end)<=mins(r.start)){const a=Math.min(23*60+59,mins(r.start)+60);r.end=pad(Math.floor(a/60))+':'+pad(a%60)}
-  chat.pending='';const d=chat.draft={title:String(r.title||text).slice(0,80),date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null,assignees};
+  if(!assignees&&chat.partial?.assignees)assignees=chat.partial.assignees;chat.pending='';chat.partial=null;const d=chat.draft={title:String(r.title||text).slice(0,80),date:r.date,start:r.start,end:r.end,due:isD(r.due)?r.due:null,assignees};
   if(d.due)return askGrace();
   chat.step='due';const nx=pd(d.date);nx.setDate(nx.getDate()+1);
   say(`Entendido: <b>${esc(d.title)}</b>, ${esc(fmtD(d.date))} de ${esc(d.start)} a ${esc(d.end)}${d.assignees?` para <b>${esc(d.assignees.map(a=>a.name).join(', '))}</b>`:''}.<br>¿Qué día se debe entregar?`);
@@ -636,7 +654,7 @@ $('#cfgok').onclick=()=>{const c=parseCfg($('#cfgtxt').value);if(!c)return $('#c
   try{localStorage.setItem('modomision.fb',JSON.stringify(c))}catch(e){}location.reload()};
 $('#cfgskip').onclick=()=>{$('#setup').classList.remove('on');$('#sync').textContent='Solo en este dispositivo'};
 function startFirebase(cfg){
-  const app=initializeApp(cfg);auth=getAuth(app);
+  const app=initializeApp(cfg);auth=getAuth(app);try{aiInst=getAI(app,{backend:new GoogleAIBackend()})}catch(e){aiInst=null}
   try{fdb=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fdb=initializeFirestore(app,{})}
   onAuthStateChanged(auth,u=>{unsub.forEach(f=>f());unsub=[];user=u;
     if(!u){teamUnsub.forEach(f=>f());teamUnsub=[];team=null;teamTasks=[];renderTeam();$('#gate').classList.add('on');$('#acct').textContent='Sin sesión';$('#sync').textContent='Sin sesión';return}
